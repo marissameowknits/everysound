@@ -97,7 +97,15 @@
 </header>
 <button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">📲 Install EverySound as an app</button>
 <div id="status" role="status">Tap Start. Each sound shows up as its own card.</div>
-<div style="padding:0 16px;color:var(--muted);font-size:12px">Version 2026-12-18 14:45</div>
+<div id="awayBanner" hidden style="margin:8px 16px 0;padding:10px 12px;border-radius:12px;background:#1e3a5f;border:1px solid var(--accent)">
+  <strong id="awayText"></strong>
+  <div class="row" style="justify-content:flex-start;margin-top:8px"><button id="awaySee" class="primary">See summary</button><button id="awayDismiss">Dismiss</button></div>
+</div>
+<div style="display:flex;gap:8px;padding:8px 16px 0">
+  <button id="summaryBtn" style="flex:1">📋 Summary</button>
+  <button id="feedbackBtn" style="flex:1">💬 Feedback</button>
+</div>
+<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 15:00</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
   <div class="stepbox">
@@ -132,13 +140,57 @@
     <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Least sensitive</span><span>Most sensitive</span></div>
     <div id="sensHelp" class="hint" style="margin-top:4px"></div>
     <label><input id="autoSpeech" type="checkbox"> Transcribe speech automatically</label>
-    <label><input id="vibrate" type="checkbox"> Vibrate and flash for alerts</label>
+    <label><input id="vibrate" type="checkbox"> Vibrate (each sound has its own pattern) and flash for alerts</label>
+    <details style="margin-top:4px"><summary class="hint">Vibration patterns</summary><ul id="vibeList" class="hint" style="padding-left:18px;margin:6px 0"></ul></details>
     <label><input id="hideSpeech" type="checkbox"> Ignore speech and TV (focus on other sounds)</label>
     <label>Ignored sounds</label>
     <ul id="mutedList" class="hint" style="list-style:none;padding:0;margin:0"></ul>
     <div class="row">
       <button value="cancel">Close</button>
       <button id="saveSettings" class="primary" value="default">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="summary">
+  <form method="dialog">
+    <h2 style="margin-top:0">📋 What happened</h2>
+    <label for="sumRange">Time</label>
+    <select id="sumRange">
+      <option value="15">Last 15 minutes</option>
+      <option value="60" selected>Last hour</option>
+      <option value="180">Last 3 hours</option>
+      <option value="0">Since I started listening</option>
+    </select>
+    <div id="sumBody" style="margin-top:10px"></div>
+    <div id="sumASL"></div>
+    <div class="row">
+      <button id="sumSign" type="button">Show in ASL</button>
+      <button value="cancel">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="feedback">
+  <form method="dialog">
+    <h2 style="margin-top:0">💬 Feedback</h2>
+    <p class="hint">Report a wrong sound, a glitch, or an idea. It opens a public report on GitHub (free account needed), so leave out personal details.</p>
+    <label for="fbType">Type</label>
+    <select id="fbType">
+      <option>Wrong sound name</option>
+      <option>Missed a sound</option>
+      <option>Glitch or error</option>
+      <option>Idea</option>
+      <option>Other</option>
+    </select>
+    <label for="fbText">What happened?</label>
+    <textarea id="fbText" rows="4" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0b1220;color:var(--text);font:16px system-ui" placeholder="Example: I dropped a spoon and it said cough."></textarea>
+    <label><input id="fbCards" type="checkbox" checked> Include my last 5 sound cards (names and times only, no audio)</label>
+    <div id="fbMsg" class="hint" role="status"></div>
+    <div class="row">
+      <button id="fbCopy" type="button">Copy text</button>
+      <button id="fbSend" type="button" class="primary">Send</button>
+      <button value="cancel">Close</button>
     </div>
   </form>
 </dialog>
@@ -417,7 +469,7 @@ async function start() {
     srcNode.connect(procNode);
     procNode.connect(ctx.destination);   // needed in Safari for the processor to run
     t0 = performance.now();
-    running = true;
+    running = true; listenStart = listenStart || Date.now(); lastTouch = Date.now();
     toggleBtn.textContent = "Stop"; toggleBtn.className = "stop";
     setStatus("Listening. Each separate sound gets its own card.");
     if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
@@ -557,7 +609,8 @@ function openEvent(g, now, groups) {
   };
   active.set(name, ev);
   buildCard(ev);
-  if (ev.alert) notifyAlert(ev);
+  if (ev.alert) notifyAlert(ev); else buzz(ev);
+  eventLog.push(ev);
   if (ev.speech && cfg.autoSpeech && cfg.apiKey) startRecording(ev);
 }
 
@@ -687,6 +740,98 @@ function renderMuted() {
   });
 }
 
+// ---------- summary: what happened while you weren't looking ----------
+const eventLog = [];
+let lastTouch = Date.now(), listenStart = null;
+function summarize(sinceMs) {
+  const evs = eventLog.filter(e => e.wall.getTime() >= sinceMs && !isMuted(e.groupKey || e.name));
+  if (!evs.length) return { text: "No sounds in this time.", rows: [] };
+  const by = new Map();
+  for (const e of evs) {
+    const k = e.name; const x = by.get(k) || { name: k, icon: e.icon, alert: e.alert, times: [], said: [] };
+    x.times.push(e.wall); if (e.transcript) x.said.push(e.transcript); x.alert ||= e.alert; by.set(k, x);
+  }
+  const rows = [...by.values()].sort((a, b) => (b.alert - a.alert) || (b.times.length - a.times.length));
+  const t = d => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const lines = rows.map(r => `${r.alert ? "⚠️ " : ""}${r.name}${r.times.length > 1 ? ` (${r.times.length} times)` : ""}: ${r.times.slice(-4).map(t).join(", ")}${r.said.length ? `. Said: "${r.said.slice(-2).join('", "')}"` : ""}`);
+  return { text: lines.join("\n"), rows, lines };
+}
+function sinceFor(mins) { return mins > 0 ? Date.now() - mins * 60000 : (listenStart || 0); }
+function renderSummary() {
+  const sum = summarize(sinceFor(+$("sumRange").value)), body = $("sumBody");
+  body.innerHTML = ""; $("sumASL").innerHTML = "";
+  const b = $("sumSign"); b.disabled = false; b.textContent = "Show in ASL";
+  if (!sum.rows.length) { body.textContent = sum.text; return; }
+  sum.rows.forEach((r, i) => {
+    const d = document.createElement("div");
+    d.style.cssText = "padding:8px 0;border-top:1px solid var(--line)" + (r.alert ? ";color:#fda4af" : "");
+    d.textContent = r.icon + " " + sum.lines[i];
+    body.append(d);
+  });
+}
+function openSummary(mins) {
+  if (mins !== undefined) {
+    const sel = $("sumRange");
+    if (![...sel.options].some(o => o.value == mins)) sel.add(new Option(`Since you were away (${mins} min)`, mins), 0);
+    sel.value = mins;
+  }
+  renderSummary(); $("summary").showModal();
+}
+$("summaryBtn").onclick = () => openSummary();
+$("sumRange").onchange = renderSummary;
+$("sumSign").onclick = async () => {
+  const b = $("sumSign"), sum = summarize(sinceFor(+$("sumRange").value));
+  const text = sum.rows.length
+    ? "Here is what happened. " + sum.rows.slice(0, 6).map(r => `${r.name}${r.times.length > 1 ? `, ${r.times.length} times` : ""}`).join(". ") + "."
+    : "No sounds happened.";
+  b.disabled = true; b.textContent = "Making ASL video…";
+  try {
+    const job = await api("/sign/generations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ model: "slg.3.md", input: { text }, avatar: cfg.avatar }) });
+    const done = await pollJob("/sign/generations", job.id, st => b.textContent = "ASL: " + st + "…");
+    const v = document.createElement("video");
+    Object.assign(v, { src: done.output.url, controls: true, autoplay: true, muted: true, playsInline: true });
+    v.style.width = "100%"; $("sumASL").append(v); b.textContent = "ASL ready";
+  } catch (e) { b.disabled = false; b.textContent = "Show in ASL"; $("sumASL").textContent = "ASL video failed: " + e.message; }
+};
+// "While you were away": after 5+ minutes without touching the phone, the next touch offers a summary.
+const AWAY_MS = 5 * 60000;
+addEventListener("pointerdown", () => {
+  const gone = Date.now() - lastTouch; lastTouch = Date.now();
+  if (gone < AWAY_MS || !running) return;
+  const mins = Math.round(gone / 60000), n = summarize(Date.now() - gone).rows.reduce((a, r) => a + r.times.length, 0);
+  if (!n) return;
+  $("awayText").textContent = `While you were away (${mins} min): ${n} sound${n > 1 ? "s" : ""}.`;
+  $("awayBanner").hidden = false;
+  $("awaySee").onclick = () => { $("awayBanner").hidden = true; openSummary(mins); };
+}, true);
+$("awayDismiss").onclick = () => $("awayBanner").hidden = true;
+
+// ---------- feedback: opens a pre-filled GitHub issue ----------
+const REPO_ISSUES = "https://github.com/marissameowknits/everysound/issues/new";
+function feedbackText() {
+  const lines = [`Type: ${$("fbType").value}`, "", $("fbText").value.trim() || "(no description)", ""];
+  if ($("fbCards").checked && eventLog.length) {
+    lines.push("Last sound cards:");
+    for (const e of eventLog.slice(-5).reverse())
+      lines.push(`- ${e.name} at ${e.wall.toLocaleTimeString()} (peak ${Math.round(e.peak * 100)}%; heard as ${[...e.heard.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([l, v]) => `${l} ${Math.round(v * 100)}%`).join(", ")})`);
+    lines.push("");
+  }
+  const ver = document.body.textContent.match(/Version [\d-]+ [\d:]+/)?.[0] || "";
+  lines.push(`App: ${ver}`, `Device: ${navigator.userAgent}`, `Sensitivity: ${cfg.sens}`);
+  return lines.join("\n");
+}
+$("feedbackBtn").onclick = () => { $("fbMsg").textContent = ""; $("feedback").showModal(); };
+$("fbSend").onclick = () => {
+  const title = `${$("fbType").value}: ${($("fbText").value.trim() || "feedback").slice(0, 60)}`;
+  const url = `${REPO_ISSUES}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(feedbackText())}&labels=feedback`;
+  window.open(url, "_blank");
+  $("fbMsg").textContent = "Opened GitHub. Tap Submit new issue there to send it. Thank you!";
+};
+$("fbCopy").onclick = () => navigator.clipboard?.writeText(feedbackText()).then(
+  () => $("fbMsg").textContent = "Copied. You can paste it in an email or message.",
+  () => $("fbMsg").textContent = "Couldn't copy on this device.");
+
 // "Name this sound": the user labels any card, and the app learns it from that moment.
 function nameThisSound(ev) {
   const box = document.createElement("div"); box.className = "actions";
@@ -723,6 +868,7 @@ function checkVoice(ev) {
 
 function closeEvent(ev) {
   active.delete(ev.name);
+  setTimeout(() => buzz(ev), 0);   // after relabeling (taught sound, drop check), give its own feel
   ev.endMs = ev.lastSeen + HOP_MS;
   ev.vec = avgVec(ev.startMs - 100, ev.endMs + 100);   // kept so the card can be named later
   if ([...ev.heard.keys()].some(l => TONAL.test(l))) matchTaught(ev);
@@ -974,9 +1120,29 @@ function renderNow() {
   }
 }
 
+// Each important sound gets its own feel, so you can tell what happened without looking.
+// Numbers are vibrate, pause, vibrate... in milliseconds.
+const VIBES = [
+  [/smoke|fire|alarm|siren|car alarm/i, "Alarm or siren", "Long × 3", [800, 200, 800, 200, 800]],
+  [/baby/i, "Baby crying", "Triple pulse × 2", [150, 80, 150, 80, 150, 400, 150, 80, 150, 80, 150]],
+  [/broke|glass|shatter/i, "Something broke", "One long buzz", [1200]],
+  [/doorbell/i, "Doorbell", "Short-short", [200, 150, 200]],
+  [/knock|door/i, "Knock or door", "Short-short-short", [120, 100, 120, 100, 120]],
+  [/phone ringing|ringtone|telephone/i, "Phone ringing", "Long-short-long", [500, 150, 150, 150, 500]],
+  [/shout|scream/i, "Shouting", "Fast buzz × 5", [80, 60, 80, 60, 80, 60, 80, 60, 80]],
+  [/dropped|fell/i, "Something dropped", "One short tap", [150]],
+  [/dog/i, "Dog barking", "Two taps", [100, 200, 100]],
+  [/kettle|microwave|oven|dryer|washer|dishwasher|beep|timer|🎓/i, "Appliance or taught sound", "Short-long", [150, 150, 600]],
+];
+const vibeFor = ev => (VIBES.find(([re]) => re.test(ev.name) || (ev.taught && re.test("🎓"))) || [])[3];
+function buzz(ev) {
+  if (!cfg.vibrate || !navigator.vibrate) return;
+  const v = vibeFor(ev); if (v && !ev.buzzed) { ev.buzzed = true; navigator.vibrate(v); }
+}
 function notifyAlert(ev) {
   if (!cfg.vibrate) return;
-  if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]);
+  ev.buzzed = false; buzz(ev);
+  if (navigator.vibrate && !vibeFor(ev)) navigator.vibrate([400, 150, 400, 150, 400]);
   const f = $("flash"); let n = 0;
   const blink = () => { f.style.opacity = n % 2 ? 0 : 0.7; if (++n < 6) setTimeout(blink, 180); else f.style.opacity = 0; };
   blink();
@@ -1261,6 +1427,7 @@ $("settingsBtn").onclick = () => {
   $("sens").value = levelFor(cfg.sens); showSens(levelFor(cfg.sens));
   $("autoSpeech").checked = cfg.autoSpeech; $("vibrate").checked = cfg.vibrate;
   $("hideSpeech").checked = cfg.hideSpeech; renderMuted();
+  $("vibeList").innerHTML = ""; VIBES.forEach(([, n, d]) => { const li = document.createElement("li"); li.textContent = `${n}: ${d}`; $("vibeList").append(li); });
   dlg.showModal();
 };
 // Left = least sensitive, right = most sensitive (lowest bar, most sounds).
