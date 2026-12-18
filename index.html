@@ -97,7 +97,7 @@
 </header>
 <button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">📲 Install EverySound as an app</button>
 <div id="status" role="status">Tap Start. Each sound shows up as its own card.</div>
-<div style="padding:0 16px;color:var(--muted);font-size:12px">Version 2026-12-18 14:35</div>
+<div style="padding:0 16px;color:var(--muted);font-size:12px">Version 2026-12-18 14:40</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
   <div class="stepbox">
@@ -127,9 +127,9 @@
       <option value="default-male">default-male</option>
       <option value="v2-subject-1">v2-subject-1</option>
     </select>
-    <label for="sens">How many sounds to show: <strong id="sensVal" style="color:var(--text)"></strong></label>
+    <label for="sens">Sensitivity: <strong id="sensVal" style="color:var(--text)"></strong></label>
     <input id="sens" type="range" min="1" max="5" step="1">
-    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Fewer, only clear sounds</span><span>More, even faint sounds</span></div>
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Most sensitive</span><span>Least sensitive</span></div>
     <div id="sensHelp" class="hint" style="margin-top:4px"></div>
     <label><input id="autoSpeech" type="checkbox"> Transcribe speech automatically</label>
     <label><input id="vibrate" type="checkbox"> Vibrate and flash for alerts</label>
@@ -1263,16 +1263,16 @@ $("settingsBtn").onclick = () => {
   $("hideSpeech").checked = cfg.hideSpeech; renderMuted();
   dlg.showModal();
 };
-// Slider levels 1-5 map to how sure the model must be (higher level = lower bar = more sounds).
+// Left = most sensitive (lowest bar, most sounds), right = least sensitive.
 const SENS = [
-  [0.50, "Very few", "Only loud, obvious sounds. Fewest mistakes, but quiet sounds are missed."],
-  [0.40, "Few", "Clear sounds only. Good in a noisy room."],
+  [0.15, "Most sensitive", "Catches faint sounds too. Expect more ❔ unclear cards."],
+  [0.22, "More sensitive", "Catches quieter sounds like chewing or a soft knock. Some wrong guesses."],
   [0.30, "Balanced", "Recommended for most homes."],
-  [0.22, "Many", "Catches quieter sounds like chewing or a soft knock. Some wrong guesses."],
-  [0.15, "Everything", "Catches faint sounds too. Expect more ❔ unclear cards."],
+  [0.40, "Less sensitive", "Clear sounds only. Good in a noisy room."],
+  [0.50, "Least sensitive", "Only loud, obvious sounds. Fewest mistakes, but quiet sounds are missed."],
 ];
 const levelFor = t => SENS.reduce((best, [v], i) => Math.abs(v - t) < Math.abs(SENS[best][0] - t) ? i : best, 0) + 1;
-function showSens(level) { const [, name, help] = SENS[level - 1]; $("sensVal").textContent = `${level} of 5, ${name}`; $("sensHelp").textContent = help; }
+function showSens(level) { const [, name, help] = SENS[level - 1]; $("sensVal").textContent = name; $("sensHelp").textContent = help; }
 $("sens").oninput = e => showSens(+e.target.value);
 $("saveSettings").onclick = () => {
   cfg.apiKey = $("apiKey").value.trim();
