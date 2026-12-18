@@ -1,6 +1,6 @@
 // Caches the app shell so EverySound opens from the home screen like an app.
-const CACHE = "everysound-v1";
-const SHELL = ["./", "index.html", "manifest.json", "icon.svg"];
+const CACHE = "everysound-v2";
+const SHELL = ["./", "index.html", "manifest.json", "icon.svg", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));
