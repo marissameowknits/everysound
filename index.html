@@ -97,7 +97,7 @@
 </header>
 <button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">📲 Install EverySound as an app</button>
 <div id="status" role="status">Tap Start. Each sound shows up as its own card.</div>
-<div style="padding:0 16px;color:var(--muted);font-size:12px">Version 2026-12-18 14:25</div>
+<div style="padding:0 16px;color:var(--muted);font-size:12px">Version 2026-12-18 14:35</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
   <div class="stepbox">
@@ -127,8 +127,10 @@
       <option value="default-male">default-male</option>
       <option value="v2-subject-1">v2-subject-1</option>
     </select>
-    <label for="sens">Sensitivity: <span id="sensVal"></span></label>
-    <input id="sens" type="range" min="0.15" max="0.6" step="0.05">
+    <label for="sens">How many sounds to show: <strong id="sensVal" style="color:var(--text)"></strong></label>
+    <input id="sens" type="range" min="1" max="5" step="1">
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Fewer, only clear sounds</span><span>More, even faint sounds</span></div>
+    <div id="sensHelp" class="hint" style="margin-top:4px"></div>
     <label><input id="autoSpeech" type="checkbox"> Transcribe speech automatically</label>
     <label><input id="vibrate" type="checkbox"> Vibrate and flash for alerts</label>
     <label><input id="hideSpeech" type="checkbox"> Ignore speech and TV (focus on other sounds)</label>
@@ -1256,17 +1258,27 @@ $("teachBtn").onclick = () => { $("teachMsg").textContent = ""; renderProfiles()
 $("teachRec").onclick = teachRecord;
 $("settingsBtn").onclick = () => {
   $("apiKey").value = cfg.apiKey; $("avatar").value = cfg.avatar;
-  $("sens").value = cfg.sens; $("sensVal").textContent = cfg.sens;
+  $("sens").value = levelFor(cfg.sens); showSens(levelFor(cfg.sens));
   $("autoSpeech").checked = cfg.autoSpeech; $("vibrate").checked = cfg.vibrate;
   $("hideSpeech").checked = cfg.hideSpeech; renderMuted();
   dlg.showModal();
 };
-$("sens").oninput = e => $("sensVal").textContent = e.target.value;
+// Slider levels 1-5 map to how sure the model must be (higher level = lower bar = more sounds).
+const SENS = [
+  [0.50, "Very few", "Only loud, obvious sounds. Fewest mistakes, but quiet sounds are missed."],
+  [0.40, "Few", "Clear sounds only. Good in a noisy room."],
+  [0.30, "Balanced", "Recommended for most homes."],
+  [0.22, "Many", "Catches quieter sounds like chewing or a soft knock. Some wrong guesses."],
+  [0.15, "Everything", "Catches faint sounds too. Expect more ❔ unclear cards."],
+];
+const levelFor = t => SENS.reduce((best, [v], i) => Math.abs(v - t) < Math.abs(SENS[best][0] - t) ? i : best, 0) + 1;
+function showSens(level) { const [, name, help] = SENS[level - 1]; $("sensVal").textContent = `${level} of 5, ${name}`; $("sensHelp").textContent = help; }
+$("sens").oninput = e => showSens(+e.target.value);
 $("saveSettings").onclick = () => {
   cfg.apiKey = $("apiKey").value.trim();
   if (cfg.apiKey.startsWith("s8k_sk_"))
     alert("That is a secret key. Use a publishable key (s8k_pk_…) in a phone app.");
-  cfg.avatar = $("avatar").value; cfg.sens = parseFloat($("sens").value);
+  cfg.avatar = $("avatar").value; cfg.sens = SENS[+$("sens").value - 1][0];
   cfg.autoSpeech = $("autoSpeech").checked; cfg.vibrate = $("vibrate").checked;
   cfg.hideSpeech = $("hideSpeech").checked;
   for (const k of Object.keys(cfg)) store.set(k, cfg[k]);
