@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>EverySound</title>
+<style>
+  :root {
+    --bg:#0f172a; --card:#1e293b; --line:#334155; --text:#f1f5f9; --muted:#94a3b8;
+    --accent:#38bdf8; --alert:#f43f5e; --warn:#f59e0b; --ok:#22c55e;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  body { padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); min-height:100vh; }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); padding:14px 16px 10px;
+    border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; }
+  header h1 { font-size:20px; margin:0; flex:1; }
+  button { font:inherit; border:0; border-radius:12px; padding:10px 14px; cursor:pointer;
+    background:var(--card); color:var(--text); }
+  button.primary { background:var(--accent); color:#04263a; font-weight:700; }
+  button.stop { background:var(--alert); color:#fff; font-weight:700; }
+  #status { padding:8px 16px; color:var(--muted); font-size:14px; }
+  #now { display:flex; flex-wrap:wrap; gap:6px; padding:0 16px 10px; min-height:40px; }
+  .chip { background:var(--card); border:1px solid var(--accent); border-radius:999px;
+    padding:4px 10px; font-size:14px; }
+  .chip.alert { border-color:var(--alert); background:#4c0519; }
+  #log { list-style:none; margin:0; padding:0 12px 100px; }
+  .ev { background:var(--card); border-radius:14px; padding:12px 14px; margin:8px 0;
+    border-left:6px solid var(--accent); }
+  .ev.alert { border-left-color:var(--alert); }
+  .ev.speech { border-left-color:var(--ok); }
+  .ev.live { outline:2px dashed var(--line); }
+  .ev .top { display:flex; align-items:center; gap:10px; }
+  .ev .icon { font-size:28px; width:36px; text-align:center; }
+  .ev .name { font-weight:700; font-size:18px; flex:1; }
+  .ev .meta { color:var(--muted); font-size:13px; margin-top:2px; }
+  .bar { height:6px; background:var(--line); border-radius:4px; margin-top:6px; overflow:hidden; }
+  .bar > i { display:block; height:100%; background:var(--accent); }
+  .ev .heard { color:var(--muted); font-size:13px; margin-top:6px; }
+  .ev .transcript { margin-top:8px; padding:8px 10px; background:#0b1220; border-radius:10px; }
+  .ev .actions { margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; }
+  .ev .actions button { padding:6px 12px; font-size:14px; background:var(--line); }
+  .ev video { width:100%; margin-top:8px; border-radius:10px; background:#000; }
+  #flash { position:fixed; inset:0; background:var(--alert); opacity:0; pointer-events:none;
+    transition:opacity .15s; z-index:20; }
+  dialog { background:var(--card); color:var(--text); border:1px solid var(--line);
+    border-radius:16px; width:min(92vw,460px); }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  label { display:block; margin:10px 0 4px; font-size:14px; color:var(--muted); }
+  input[type=text],input[type=password],select { width:100%; padding:10px; border-radius:10px;
+    border:1px solid var(--line); background:#0b1220; color:var(--text); font:inherit; }
+  input[type=range] { width:100%; }
+  .row { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
+  .hint { color:var(--muted); font-size:14px; }
+  #carBtn[aria-pressed=true] { background:var(--warn); }
+  #carPanel { padding:0 16px 8px; }
+  .carwarn { background:#422006; border:1px solid var(--warn); border-radius:12px; padding:8px 10px; font-size:13px; }
+  .stepbox { background:var(--card); border-radius:14px; padding:12px 14px; margin-top:8px; }
+  .steplabel { color:var(--muted); font-size:13px; }
+  .stepname { font-weight:700; font-size:18px; margin:2px 0 4px; }
+  .ev .means { margin-top:8px; padding:8px 10px; border-radius:10px; background:#0b1220; font-size:14px; }
+  .lvl-urgent { color:#fda4af; font-weight:700; } .lvl-check { color:#fcd34d; font-weight:700; } .lvl-info { color:#86efac; font-weight:700; }
+  #reportBody p { margin:6px 0; } #reportBody h3 { margin:12px 0 4px; font-size:15px; }
+  #profileList { list-style:none; padding:0; margin:12px 0 0; }
+  #profileList li { display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--line); }
+  #profileList li span { flex:1; }
+  #profileList li small { color:var(--muted); display:block; }
+  .empty { color:var(--muted); text-align:center; padding:40px 20px; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div id="flash" aria-hidden="true"></div>
+<header>
+  <h1>EverySound</h1>
+  <button id="carBtn" aria-label="Car check mode" aria-pressed="false">🚗</button>
+  <button id="teachBtn" aria-label="My sounds">🎓</button>
+  <button id="settingsBtn" aria-label="Settings">⚙️</button>
+  <button id="toggle" class="primary">Start listening</button>
+</header>
+<div id="status" role="status">Tap Start. Each sound shows up as its own card.</div>
+<section id="carPanel" hidden>
+  <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
+  <div class="stepbox">
+    <div class="steplabel">Step <span id="stepNum"></span> of <span id="stepTotal"></span></div>
+    <div id="stepName" class="stepname"></div>
+    <div id="stepHow" class="hint"></div>
+    <div class="row" style="justify-content:space-between">
+      <button id="stepPrev">Back</button>
+      <button id="carReport">Report</button>
+      <button id="stepNext" class="primary">Next step</button>
+    </div>
+  </div>
+</section>
+<div id="now" aria-label="Sounds happening now"></div>
+<ul id="log" aria-live="polite">
+  <li class="empty">No sounds yet.</li>
+</ul>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2 style="margin-top:0">Settings</h2>
+    <label for="apiKey">Sign-Speak publishable key (s8k_pk_…)</label>
+    <input id="apiKey" type="password" autocomplete="off" placeholder="s8k_pk_...">
+    <label for="avatar">ASL avatar</label>
+    <select id="avatar">
+      <option value="default-female">default-female</option>
+      <option value="default-male">default-male</option>
+      <option value="v2-subject-1">v2-subject-1</option>
+    </select>
+    <label for="sens">Sensitivity: <span id="sensVal"></span></label>
+    <input id="sens" type="range" min="0.15" max="0.6" step="0.05">
+    <label><input id="autoSpeech" type="checkbox"> Transcribe speech automatically</label>
+    <label><input id="vibrate" type="checkbox"> Vibrate and flash for alerts</label>
+    <div class="row">
+      <button value="cancel">Close</button>
+      <button id="saveSettings" class="primary" value="default">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="report">
+  <form method="dialog">
+    <h2 style="margin-top:0">Car sound report</h2>
+    <div id="reportBody"></div>
+    <div id="reportASL"></div>
+    <div class="row">
+      <button id="reportCopy" type="button">Copy for mechanic</button>
+      <button id="reportSign" type="button">Show in ASL</button>
+      <button value="cancel">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="teach">
+  <form method="dialog">
+    <h2 style="margin-top:0">My sounds</h2>
+    <p class="hint">Teach EverySound the beeps in your home, like your microwave, oven timer, dryer or dishwasher. The app learns each one's pitch and beep pattern.</p>
+    <label for="teachName">Name</label>
+    <input id="teachName" type="text" placeholder="Microwave done" list="teachIdeas">
+    <datalist id="teachIdeas">
+      <option value="Microwave done"><option value="Oven timer"><option value="Oven preheated">
+      <option value="Dishwasher done"><option value="Washer done"><option value="Dryer done">
+      <option value="Fridge door open"><option value="Coffee maker ready"><option value="Rice cooker done">
+      <option value="Thermostat"><option value="Air fryer done"><option value="Phone timer">
+    </datalist>
+    <label><input id="teachAlert" type="checkbox"> Flash and vibrate when I hear this</label>
+    <div class="row" style="justify-content:flex-start">
+      <button id="teachRec" type="button" class="primary">Record 8 seconds</button>
+    </div>
+    <div id="teachMsg" class="hint" role="status"></div>
+    <ul id="profileList"></ul>
+    <div class="row"><button value="cancel">Close</button></div>
+  </form>
+</dialog>
+
+<script type="module">
+import { FilesetResolver, AudioClassifier }
+  from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@0.10.14/audio_bundle.mjs";
+
+const API = "https://api.sign-speak.com/v1";
+const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite";
+const SR = 16000;              // YAMNet expects 16 kHz mono
+const WINDOW = SR;             // ~1 s analysis window
+const HOP_MS = 480;            // classify about twice per second
+const END_AFTER_MS = 900;      // quiet time before a sound counts as finished
+const MAX_SPEECH_MS = 25000;   // split long speech so captions arrive sooner
+
+// ---------- settings (localStorage can fail in some contexts) ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("es_" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("es_" + k, JSON.stringify(v)); } catch {} }
+};
+const cfg = {
+  apiKey: store.get("apiKey", ""),
+  avatar: store.get("avatar", "default-female"),
+  sens: store.get("sens", 0.3),
+  autoSpeech: store.get("autoSpeech", true),
+  vibrate: store.get("vibrate", true),
+};
+
+// ---------- sound categories: icon + priority ----------
+const ALERT = /alarm|siren|smoke|fire|buzzer|baby cry|infant cry|crying|scream|glass|shatter|gunshot|explosion|beep|bleep|honk|car horn|air horn/i;
+const ICONS = [
+  [/speech|conversation|narration|talk/i, "🗣️"], [/baby|infant/i, "👶"], [/cry|sob/i, "😢"],
+  [/laugh/i, "😂"], [/shout|yell|scream/i, "📢"], [/dog|bark|howl/i, "🐕"], [/cat|meow|purr/i, "🐈"],
+  [/bird|chirp|tweet/i, "🐦"], [/doorbell|ding-dong/i, "🔔"], [/knock/i, "🚪"], [/door/i, "🚪"],
+  [/smoke|fire alarm/i, "🔥"], [/alarm|siren|buzzer/i, "🚨"], [/telephone|ringtone|phone/i, "📱"],
+  [/car|vehicle|engine|motor|truck/i, "🚗"], [/horn/i, "📯"], [/music|singing|song|guitar|piano|drum/i, "🎵"],
+  [/water|tap|faucet|sink|drip|rain/i, "💧"], [/microwave|blender|dishes|cutlery|kitchen/i, "🍳"],
+  [/clap|applause/i, "👏"], [/footsteps|walk/i, "👣"], [/cough|sneeze/i, "🤧"], [/glass|shatter/i, "💥"],
+  [/beep|bleep|ding|chime|bell/i, "🔔"], [/wind/i, "🌬️"], [/typing|keyboard/i, "⌨️"],
+];
+// Everyday names: several raw model labels that describe one real event are grouped
+// into one card (a drop can sound like "Thump", "Clatter" and "Bang" at once).
+// [pattern on raw label, card title, icon, is alert]
+const FRIENDLY = [
+  [/^(thump, thud|thunk|clunk|bang|clatter|plop|bouncing|whack, thwack)$/i, "Something dropped or fell", "⬇️", false],
+  [/^(smash, crash|breaking|shatter|glass|crack)$/i, "Something broke", "💥", true],
+  [/^(chink, clink|clang|coin \(dropping\))$/i, "Metal or glass clink (keys, coins, utensil)", "🔑", false],
+  [/^keys jangling$/i, "Keys jangling", "🔑", false],
+  [/^(dishes, pots, and pans|cutlery, silverware)$/i, "Dishes or utensils", "🍽️", false],
+  [/^cough$/i, "Someone coughed", "😷", false],
+  [/^throat clearing$/i, "Someone cleared their throat", "😷", false],
+  [/^sneeze$/i, "Someone sneezed", "🤧", false],
+  [/^(sniff|snort)$/i, "Someone sniffed", "👃", false],
+  [/^(burping, eructation|hiccup)$/i, "Burp or hiccup", "😮", false],
+  [/^(gasp|sigh|groan|grunt)$/i, "Gasp, sigh or groan", "😮‍💨", false],
+  [/^snoring$/i, "Someone snoring", "😴", false],
+  [/^(laughter|giggle|chuckle, chortle|belly laugh|baby laughter)$/i, "Someone laughing", "😂", false],
+  [/^(crying, sobbing|whimper)$/i, "Someone crying", "😢", false],
+  [/^(baby cry, infant cry)$/i, "Baby crying", "👶", true],
+  [/^(shout|yell|screaming|children shouting)$/i, "Someone shouting", "📢", true],
+  [/^(whistling)$/i, "Someone whistling", "😗", false],
+  [/^(clapping|applause|finger snapping)$/i, "Clapping or snapping", "👏", false],
+  [/^(knock)$/i, "Knock on a door", "🚪", false],
+  [/^(tap)$/i, "Tapping", "👆", false],
+  [/^(doorbell|ding-dong)$/i, "Doorbell", "🔔", false],
+  [/^(slam)$/i, "Door slammed", "🚪", false],
+  [/^(door|sliding door)$/i, "Door opened or closed", "🚪", false],
+  [/^(cupboard open or close|drawer open or close)$/i, "Cabinet or drawer", "🗄️", false],
+  [/^(footsteps|walk, footsteps|run|shuffle)$/i, "Footsteps", "👣", false],
+  [/^(zipper \(clothing\)|zipper)$/i, "Zipper", "🧥", false],
+  [/^(paper rustling|crumpling, crinkling|rustle)$/i, "Paper or plastic rustling", "📄", false],
+  [/^(typing|computer keyboard|typewriter)$/i, "Typing", "⌨️", false],
+  [/^(writing)$/i, "Writing", "✍️", false],
+  [/^(water tap, faucet|sink \(filling or washing\)|bathtub \(filling or washing\))$/i, "Water running", "🚰", false],
+  [/^(toilet flush)$/i, "Toilet flushed", "🚽", false],
+  [/^(pour|liquid|splash, splatter|drip|fill \(with liquid\)|trickle, dribble)$/i, "Liquid pouring or spilling", "💧", false],
+  [/^(kettle whistle)$/i, "Kettle whistling", "🫖", true],
+  [/^(microwave oven)$/i, "Microwave", "🍳", false],
+  [/^(blender|food processor)$/i, "Blender", "🍹", false],
+  [/^(frying \(food\)|sizzle)$/i, "Food frying", "🍳", false],
+  [/^(chopping \(food\))$/i, "Chopping food", "🔪", false],
+  [/^(vacuum cleaner)$/i, "Vacuum cleaner", "🧹", false],
+  [/^(hair dryer)$/i, "Hair dryer", "💨", false],
+  [/^(electric toothbrush|toothbrush)$/i, "Toothbrush", "🪥", false],
+  [/^(telephone bell ringing|ringtone|telephone)$/i, "Phone ringing", "📱", true],
+  [/^(alarm clock)$/i, "Alarm clock", "⏰", true],
+  [/^(smoke detector, smoke alarm|fire alarm)$/i, "Smoke or fire alarm", "🔥", true],
+  [/^(beep, bleep|ding|chime)$/i, "Beep or chime (appliance, timer)", "🔔", false],
+  [/^(bark|yip|bow-wow|growling)$/i, "Dog barking", "🐕", false],
+  [/^(whimper \(dog\)|howl)$/i, "Dog whining or howling", "🐕", false],
+  [/^(meow|purr|hiss|caterwaul)$/i, "Cat sound", "🐈", false],
+  [/^(car alarm|siren|police car \(siren\)|ambulance \(siren\)|fire engine, fire truck \(siren\))$/i, "Siren or car alarm", "🚨", true],
+  [/^(vehicle horn, car horn, honking|air horn, truck horn)$/i, "Car horn", "📯", true],
+];
+// ---------- Car check mode ----------
+// [raw label pattern, card title, icon, level, what it commonly means]
+const CAR = [
+  [/^(engine knocking)$/i, "Engine knocking or pinging", "⚠️", "urgent",
+   "Often low-octane fuel or carbon buildup. A deep knock that gets louder with revving can mean worn engine bearings: stop driving and see a mechanic."],
+  [/^(tire squeal|skidding)$/i, "Tire squeal", "🛞", "check",
+   "Hard turns or braking, low tire pressure, or alignment problems."],
+  [/^(squeal|squeak)$/i, "Squeal or squeak", "🔊", "check",
+   "When braking: brake pad wear indicators. At startup, when turning or with the AC on: a loose or worn drive belt."],
+  [/^(creak)$/i, "Creaking", "🔊", "check",
+   "Over bumps or when turning: worn suspension bushings, ball joints or struts."],
+  [/^(grind|grinding|sanding|scrape|scraping|rub)$/i, "Grinding or scraping", "⚠️", "urgent",
+   "When braking: pads may be worn down to metal, which damages the rotors. When shifting: clutch or transmission problems."],
+  [/^(rattle|rattle \(instrument\)|clatter)$/i, "Rattling", "🔩", "check",
+   "Under the car: a loose heat shield or exhaust part. From the engine at idle: possibly low oil or a timing chain."],
+  [/^(clicking|tick|tick-tock|ratchet, pawl)$/i, "Clicking or ticking", "⏱️", "check",
+   "From the engine, speeding up with revs: low oil or noisy valve lifters (check the oil). When turning: a worn CV joint. Fast clicks when starting that fail to start the car: a weak battery."],
+  [/^(hiss|steam|sizzle)$/i, "Hissing", "💨", "urgent",
+   "A vacuum leak, or coolant leaking onto hot parts. Watch the temperature gauge and don't open a hot radiator cap."],
+  [/^(whir|whine|hum|buzz|mechanical fan)$/i, "Whining, humming or whirring", "〰️", "check",
+   "Gets louder with speed: wheel bearing or tires. Gets louder with revs or when turning the wheel: power steering pump, alternator or a pulley."],
+  [/^(rumble|roar)$/i, "Rumbling or roaring", "🔊", "check",
+   "Gets louder when accelerating: an exhaust leak or worn muffler. Gets louder with speed: tires or wheel bearings."],
+  [/^(bang|explosion|burst, pop|pop|backfire)$/i, "Popping or backfire", "💥", "check",
+   "Ignition or fuel mixture problems, or an exhaust leak."],
+  [/^(gears|pulleys|mechanisms)$/i, "Mechanical noise (gears or pulleys)", "⚙️", "check",
+   "Can come from belt pulleys, the alternator or the transmission. Note which step it happens in."],
+  [/^(engine starting)$/i, "Engine starting", "🔑", "info", "Normal sound of the starter."],
+  [/^(idling|engine|medium engine \(mid frequency\)|light engine \(high frequency\)|heavy engine \(low frequency\)|car|vehicle)$/i,
+   "Engine running", "🚗", "info", "Normal engine sound. Shown so other sounds can be compared to it."],
+  [/^(accelerating, revving, vroom)$/i, "Engine revving", "🚗", "info", "Normal revving."],
+  [/^(vehicle horn, car horn, honking)$/i, "Horn", "📯", "info", "Horn works."],
+  [/^(beep, bleep|ding|chime)$/i, "Dashboard chime or warning beep", "🔔", "check",
+   "Check the dashboard for a warning light, door ajar, seatbelt or key reminder."],
+];
+const CAR_STEPS = [
+  ["Key on, engine off", "Turn the key to ON without starting. Note any buzzing or clicking."],
+  ["Starting the engine", "Hold the phone near the open hood or the driver's window and start the car."],
+  ["Idling", "Let it idle in park for 30 seconds. Hold the phone near the front of the engine, away from the belts and fan."],
+  ["Revving in park", "Have someone press the gas gently a few times while in park."],
+  ["Turning the steering wheel", "Parked with the engine running, turn the wheel all the way left, then right."],
+  ["AC and fan on", "Turn the AC and fan to high."],
+  ["Driving slowly", "With someone else driving, hold the phone in the cabin or near a window and drive slowly."],
+  ["Braking", "With someone else driving, brake gently, then firmly, in a safe empty area."],
+];
+let carMode = false, carStep = 0;
+const carLog = [];   // {title, level, means, step}
+
+function friendlyFor(raw) {
+  if (carMode) {
+    const c = CAR.find(([re]) => re.test(raw));
+    if (c) return { key: c[1], icon: c[2], alert: c[3] === "urgent", car: { level: c[3], means: c[4] } };
+  }
+  const hit = FRIENDLY.find(([re]) => re.test(raw));
+  if (hit) return { key: hit[1], icon: hit[2], alert: hit[3] };
+  return { key: raw, icon: iconFor(raw), alert: ALERT.test(raw) };
+}
+const IGNORE =/^(silence|inside, small room|inside, large room|outside, urban|outside, rural)$/i;
+const iconFor = n => (ICONS.find(([re]) => re.test(n)) || [, "🔊"])[1];
+const isSpeech = n => /^speech$|conversation|narration/i.test(n);
+
+// ---------- DOM ----------
+const $ = id => document.getElementById(id);
+const logEl = $("log"), nowEl = $("now"), statusEl = $("status"), toggleBtn = $("toggle");
+const setStatus = t => statusEl.textContent = t;
+
+// ---------- state ----------
+let classifier, ctx, stream, srcNode, procNode, recorder, recChunks = [];
+let ring = new Float32Array(WINDOW), ringPos = 0, filled = 0, lastHop = 0;
+const HIST = SR * 12;                       // last 12 s kept for beep analysis
+const hist = new Float32Array(HIST); let totalSamples = 0;
+function sliceHist(fromSample, toSample) {   // absolute sample numbers
+  fromSample = Math.max(fromSample, totalSamples - HIST + 1, 0);
+  const n = Math.max(0, toSample - fromSample), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) out[i] = hist[(fromSample + i) % HIST];
+  return out;
+}
+let running = false, t0 = 0;
+let bgLevel = 0.005, lastOnset = 0, pendingOnset = 0, lastOnsetSample = -1;
+const active = new Map();   // category -> event object
+let evCounter = 0;
+
+// ---------- model ----------
+async function loadModel() {
+  if (classifier) return;
+  setStatus("Loading sound model…");
+  const fileset = await FilesetResolver.forAudioTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@0.10.14/wasm");
+  classifier = await AudioClassifier.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: MODEL_URL },
+    maxResults: 10,
+    scoreThreshold: 0.1,
+  });
+}
+
+// ---------- audio loop ----------
+async function start() {
+  try {
+    await loadModel();
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR });
+    if (ctx.state === "suspended") await ctx.resume();
+    srcNode = ctx.createMediaStreamSource(stream);
+    procNode = ctx.createScriptProcessor(2048, 1, 1);
+    procNode.onaudioprocess = onAudio;
+    srcNode.connect(procNode);
+    procNode.connect(ctx.destination);   // needed in Safari for the processor to run
+    t0 = performance.now();
+    running = true;
+    toggleBtn.textContent = "Stop"; toggleBtn.className = "stop";
+    setStatus("Listening. Each separate sound gets its own card.");
+    if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
+  } catch (e) {
+    setStatus("Could not start: " + e.message);
+  }
+}
+
+function stop() {
+  running = false;
+  for (const ev of [...active.values()]) closeEvent(ev);
+  procNode && procNode.disconnect(); srcNode && srcNode.disconnect();
+  stream && stream.getTracks().forEach(t => t.stop());
+  ctx && ctx.close();
+  toggleBtn.textContent = "Start listening"; toggleBtn.className = "primary";
+  nowEl.innerHTML = "";
+  setStatus("Stopped.");
+}
+
+function onAudio(e) {
+  const input = e.inputBuffer.getChannelData(0);
+  // Resample if the browser ignored our 16 kHz request (older Safari).
+  const data = ctx.sampleRate === SR ? input : downsample(input, ctx.sampleRate, SR);
+  for (let i = 0; i < data.length; i++) { ring[ringPos] = data[i]; ringPos = (ringPos + 1) % WINDOW; hist[totalSamples++ % HIST] = data[i]; }
+  filled = Math.min(WINDOW, filled + data.length);
+  const now = performance.now();
+
+  // Onset detector: a drop, knock or cough is a sudden jump in loudness.
+  // When one happens, classify ~350 ms later so the whole impact sits in the window.
+  let sum = 0; for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+  const rms = Math.sqrt(sum / data.length);
+  if (rms > Math.max(0.02, bgLevel * 4) && now - lastOnset > 600) {
+    lastOnset = now; pendingOnset = now + 350; lastOnsetSample = totalSamples - data.length;
+  }
+  bgLevel = bgLevel * 0.97 + Math.min(rms, bgLevel * 2 + 0.005) * 0.03;
+
+  const onsetDue = pendingOnset && now >= pendingOnset;
+  if (filled < WINDOW || (!onsetDue && now - lastHop < HOP_MS)) return;
+  if (onsetDue) pendingOnset = 0;
+  lastHop = now;
+  const win = new Float32Array(WINDOW);
+  win.set(ring.subarray(ringPos)); win.set(ring.subarray(0, ringPos), WINDOW - ringPos);
+  classify(win, now, onsetDue);
+}
+
+function downsample(buf, from, to) {
+  const ratio = from / to, out = new Float32Array(Math.floor(buf.length / ratio));
+  for (let i = 0; i < out.length; i++) out[i] = buf[Math.floor(i * ratio)];
+  return out;
+}
+
+// ---------- event segmentation: one card per separate sound ----------
+function classify(win, now, forced = false) {
+  let results;
+  try { results = classifier.classify(win, SR); } catch { return; }
+  // Raw model labels, then grouped into everyday events
+  const groups = new Map();   // friendly key -> { score, raw: Map(label -> score), info }
+  for (const r of results) for (const c of (r.classifications[0]?.categories || [])) {
+    const raw = c.categoryName;
+    if (IGNORE.test(raw)) continue;
+    const info = friendlyFor(raw);
+    const g = groups.get(info.key) || { score: 0, raw: new Map(), info };
+    g.score = Math.max(g.score, c.score);
+    g.raw.set(raw, Math.max(g.raw.get(raw) || 0, c.score));
+    groups.set(info.key, g);
+  }
+  // Short impacts (drops, coughs, knocks) score lower than long sounds,
+  // so a detected sudden onset lowers the bar for this one window.
+  const thr = forced ? cfg.sens * 0.7 : cfg.sens, keep = cfg.sens * 0.5;
+  for (const [key, g] of groups) {
+    const ev = active.get(key);
+    if (ev) {
+      if (g.score >= keep) {
+        ev.lastSeen = now; ev.peak = Math.max(ev.peak, g.score); ev.hits++;
+        for (const [l, s] of g.raw) ev.heard.set(l, Math.max(ev.heard.get(l) || 0, s));
+        updateCard(ev);
+      }
+    } else if (g.score >= thr) {
+      openEvent(g, now, groups);
+    }
+  }
+  for (const ev of [...active.values()]) {
+    if (now - ev.lastSeen > END_AFTER_MS) closeEvent(ev);
+    else if (ev.speech && now - ev.startMs > MAX_SPEECH_MS) {
+      closeEvent(ev);
+      openEvent({ score: ev.peak, raw: new Map(ev.heard), info: { key: ev.name, icon: ev.icon, alert: ev.alert } }, now, new Map());
+    }
+  }
+  renderNow();
+}
+
+function openEvent(g, now, groups) {
+  const name = g.info.key;
+  // Other close guesses in the same moment, so the user can judge (for example
+  // "Something dropped", also maybe "Someone coughed 18%").
+  const others = [...groups.entries()]
+    .filter(([k, o]) => k !== name && o.score >= 0.12)
+    .sort((a, b) => b[1].score - a[1].score).slice(0, 2)
+    .map(([k, o]) => [k, o.score]);
+  const ev = {
+    id: ++evCounter, name, icon: g.info.icon, peak: g.score, hits: 1, startMs: now, lastSeen: now,
+    wall: new Date(), heard: new Map(g.raw), others, startSample: totalSamples - WINDOW,
+    car: g.info.car || null, step: carMode ? carStep : null,
+    speech: [...g.raw.keys()].some(isSpeech), alert: g.info.alert, el: null,
+  };
+  active.set(name, ev);
+  buildCard(ev);
+  if (ev.alert) notifyAlert(ev);
+  if (ev.speech && cfg.autoSpeech && cfg.apiKey) startRecording(ev);
+}
+
+// ---------- drop vs cough check ----------
+// An object hitting a surface reaches full loudness in about 1-5 ms and often bounces.
+// A cough is pushed out by the lungs and takes roughly 15-60 ms to build, then trails off.
+const DROP = "Something dropped or fell", COUGH = "Someone coughed";
+function impactShape(x) {
+  const step = SR / 1000, env = [];              // 1 ms loudness envelope
+  for (let i = 0; i + step <= x.length; i += step) {
+    let m = 0; for (let j = 0; j < step; j++) m = Math.max(m, Math.abs(x[i + j])); env.push(m);
+  }
+  if (env.length < 60) return null;
+  let p = 0; for (let i = 1; i < env.length; i++) if (env[i] > env[p]) p = i;
+  const peak = env[p]; if (peak < 0.02) return null;
+  let a = p; while (a > 0 && env[a - 1] > peak * 0.1) a--;
+  const attackMs = p - a;
+  let d = p; while (d < env.length - 1 && env[d] > peak * 0.1) d++;
+  const decayMs = d - p;
+  let bounces = 0, low = false, lastHit = p;          // separate hits after the first one
+  for (let i = p + 1; i < Math.min(env.length, p + 700); i++) {
+    if (env[i] < peak * 0.12) low = true;
+    else if (low && env[i] > peak * 0.3 && i - lastHit > 15) {
+      let r = i; while (r > 0 && env[r - 1] > env[i] * 0.1 && i - r < 30) r--;
+      if (i - r <= 6) bounces++;
+      lastHit = i; low = false;
+    }
+  }
+  return { attackMs, decayMs, bounces };
+}
+function impactOrCough(ev) {
+  const names = [ev.name, ...(ev.others || []).map(o => o[0])];
+  if (!names.includes(DROP) && !names.includes(COUGH)) return;
+  if (lastOnsetSample < ev.startSample - SR || lastOnsetSample > totalSamples) return;
+  const sh = impactShape(sliceHist(lastOnsetSample - 1024, lastOnsetSample + SR * 0.8));
+  if (!sh) return;
+  let verdict = null;
+  if (sh.attackMs <= 5 || sh.bounces > 0) verdict = DROP;
+  else if (sh.attackMs >= 12 && sh.decayMs >= 60) verdict = COUGH;
+  const why = `${sh.attackMs} ms rise${sh.bounces ? `, ${sh.bounces} bounce${sh.bounces > 1 ? "s" : ""}` : ""}`;
+  if (!verdict) { ev.check = `Sound shape (${why}) doesn't clearly say drop or cough.`; return; }
+  ev.check = verdict === DROP
+    ? `Sharp hit (${why}): looks like an object, not a cough.`
+    : `Gradual build-up (${why}): looks like a cough, not an object.`;
+  if (verdict !== ev.name) {
+    ev.relabeledFrom = ev.name; ev.name = verdict;
+    ev.icon = verdict === DROP ? "⬇️" : "😷";
+    ev.el.querySelector(".name").textContent = verdict;
+    ev.el.querySelector(".icon").textContent = ev.icon;
+  }
+}
+
+function closeEvent(ev) {
+  active.delete(ev.name);
+  ev.endMs = ev.lastSeen + HOP_MS;
+  if ([...ev.heard.keys()].some(l => TONAL.test(l))) matchTaught(ev);
+  impactOrCough(ev);
+  ev.el.classList.remove("live");
+  updateCard(ev);
+  if (ev.recording) stopRecording(ev);
+}
+
+// ---------- taught sounds: pitch + beep pattern fingerprint ----------
+const TONAL = /beep|bleep|ding|chime|alarm|buzzer|ringtone|telephone|timer|whistle|tone|sine wave|bell/i;
+let profiles = store.get("profiles", []);
+
+function fft(re, im) {                     // in-place radix-2
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const ur = re[i + k], ui = im[i + k];
+        const vr = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci;
+        const vi = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
+        re[i + k] = ur + vr; im[i + k] = ui + vi;
+        re[i + k + len / 2] = ur - vr; im[i + k + len / 2] = ui - vi;
+        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+      }
+    }
+  }
+}
+
+// Finds the beeps in a clip: their pitch, how many, how long, and the gap between them.
+function beepProfile(x) {
+  const N = 1024, H = 256, frameMs = H / SR * 1000, frames = [];
+  const win = new Float32Array(N).map((_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+  let maxE = 0;
+  for (let p = 0; p + N <= x.length; p += H) {
+    const re = new Float32Array(N), im = new Float32Array(N);
+    for (let i = 0; i < N; i++) re[i] = x[p + i] * win[i];
+    fft(re, im);
+    let peak = 0, pk = 0, sum = 0;
+    for (let k = 10; k < N / 2; k++) {        // ignore below ~150 Hz
+      const m = re[k] * re[k] + im[k] * im[k]; sum += m;
+      if (m > peak) { peak = m; pk = k; }
+    }
+    const mean = sum / (N / 2 - 10);
+    frames.push({ e: peak, tonal: peak > mean * 40, hz: pk * SR / N });
+    maxE = Math.max(maxE, peak);
+  }
+  const on = frames.map(f => f.tonal && f.e > maxE * 0.05);
+  const beeps = []; let cur = null, gap = 0;
+  on.forEach((v, i) => {
+    if (v) { if (!cur) cur = { s: i, e: i, hz: [] }; cur.e = i; cur.hz.push(frames[i].hz); gap = 0; }
+    else if (cur && ++gap > 2) { beeps.push(cur); cur = null; }
+  });
+  if (cur) beeps.push(cur);
+  const good = beeps.filter(b => (b.e - b.s + 1) * frameMs >= 60);
+  if (!good.length) return null;
+  const med = a => { const b = [...a].sort((p, q) => p - q); return b[Math.floor(b.length / 2)]; };
+  const gaps = good.slice(1).map((b, i) => (b.s - good[i].e) * frameMs);
+  return {
+    hz: Math.round(med(good.flatMap(b => b.hz))),
+    count: good.length,
+    lenMs: Math.round(med(good.map(b => (b.e - b.s + 1) * frameMs))),
+    gapMs: gaps.length ? Math.round(med(gaps)) : 0,
+  };
+}
+
+function profileDistance(a, b) {
+  const f = Math.abs(Math.log2(a.hz / b.hz)) * 12;   // semitones apart
+  if (f > 1.2) return Infinity;                       // different pitch, different appliance
+  const len = Math.abs(Math.log((a.lenMs + 40) / (b.lenMs + 40)));
+  const gap = a.count > 1 && b.count > 1 ? Math.abs(Math.log((a.gapMs + 40) / (b.gapMs + 40))) : 0;
+  return f + len * 2 + gap * 1.5 + Math.min(Math.abs(a.count - b.count), 3) * 0.3;
+}
+
+function matchTaught(ev) {
+  if (!profiles.length) return;
+  const clip = sliceHist(ev.startSample, totalSamples);
+  const p = beepProfile(clip); if (!p) return;
+  let best = null, bestD = Infinity;
+  for (const pr of profiles) { const d = profileDistance(p, pr); if (d < bestD) { bestD = d; best = pr; } }
+  if (!best || bestD > 2.2) return;
+  ev.taught = { name: best.name, sure: Math.max(0, Math.round(100 - bestD * 30)) };
+  ev.name = best.name; ev.icon = "🎓";
+  ev.el.querySelector(".name").textContent = best.name;
+  ev.el.querySelector(".icon").textContent = "🎓";
+  if (best.alert && !ev.alert) { ev.alert = true; ev.el.classList.add("alert"); notifyAlert(ev); }
+  updateCard(ev);
+}
+
+function renderProfiles() {
+  const ul = $("profileList"); ul.innerHTML = "";
+  if (!profiles.length) { ul.innerHTML = '<li class="hint">No sounds taught yet.</li>'; return; }
+  profiles.forEach((pr, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span></span><button type="button">Delete</button>`;
+    li.querySelector("span").innerHTML = "";
+    const name = document.createElement("strong"); name.textContent = pr.name;
+    const info = document.createElement("small");
+    info.textContent = `${pr.hz} Hz · ${pr.count} beep${pr.count > 1 ? "s" : ""} · ${pr.lenMs} ms each${pr.alert ? " · alert" : ""}`;
+    li.querySelector("span").append(name, info);
+    li.querySelector("button").onclick = () => { profiles.splice(i, 1); store.set("profiles", profiles); renderProfiles(); };
+    ul.append(li);
+  });
+}
+
+async function teachRecord() {
+  const name = $("teachName").value.trim(), msg = $("teachMsg"), btn = $("teachRec");
+  if (!name) { msg.textContent = "Give the sound a name first."; return; }
+  if (!running) { await start(); if (!running) { msg.textContent = "Microphone didn't start."; return; } }
+  btn.disabled = true;
+  const from = totalSamples;
+  for (let s = 8; s > 0; s--) {
+    msg.textContent = `Listening… make "${name}" beep now (${s})`;
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  btn.disabled = false;
+  const p = beepProfile(sliceHist(from, totalSamples));
+  if (!p) { msg.textContent = "I didn't hear a clear beep. Hold the phone closer and try again."; return; }
+  profiles.push({ name, alert: $("teachAlert").checked, ...p });
+  store.set("profiles", profiles);
+  msg.textContent = `Learned "${name}": ${p.hz} Hz, ${p.count} beep${p.count > 1 ? "s" : ""}. Teach it again to make it more reliable.`;
+  renderProfiles();
+}
+
+// ---------- UI ----------
+function fmtTime(d) { return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }); }
+function durText(ev) {
+  const ms = (ev.endMs || performance.now()) - ev.startMs;
+  return ms < 1000 ? "under 1 s" : (ms / 1000).toFixed(1) + " s";
+}
+
+function buildCard(ev) {
+  const empty = logEl.querySelector(".empty"); if (empty) empty.remove();
+  const li = document.createElement("li");
+  li.className = "ev live" + (ev.alert ? " alert" : "") + (ev.speech ? " speech" : "");
+  li.innerHTML = `
+    <div class="top">
+      <span class="icon" aria-hidden="true">${ev.icon}</span>
+      <span class="name"></span>
+    </div>
+    <div class="meta"></div>
+    <div class="heard"></div>
+    <div class="bar"><i></i></div>
+    <div class="transcript" hidden></div>
+    <div class="actions">
+      <button data-a="asl">Show in ASL</button>
+      ${ev.speech ? '<button data-a="tx">Transcribe</button>' : ""}
+    </div>`;
+  li.querySelector(".name").textContent = ev.name;
+  li.querySelector('[data-a="asl"]').onclick = () => showASL(ev);
+  const txBtn = li.querySelector('[data-a="tx"]'); if (txBtn) txBtn.onclick = () => transcribeEvent(ev);
+  ev.el = li;
+  logEl.prepend(li);
+  updateCard(ev);
+}
+
+function updateCard(ev) {
+  if (!ev.el) return;
+  ev.el.querySelector(".meta").textContent =
+    `#${ev.id} · ${fmtTime(ev.wall)} · ${ev.endMs ? "lasted " : "ongoing, "}${durText(ev)} · peak ${Math.round(ev.peak * 100)}%`;
+  ev.el.querySelector(".bar > i").style.width = Math.round(ev.peak * 100) + "%";
+  const heard = [...ev.heard.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([l, s]) => `${l} ${Math.round(s * 100)}%`).join(", ");
+  const maybe = ev.others.length
+    ? " · Could also be: " + ev.others.map(([k, s]) => `${k} ${Math.round(s * 100)}%`).join(", ") : "";
+  const quick = ev.endMs && ev.endMs - ev.startMs < 700 ? "Quick, sudden sound · " : "";
+  if (ev.car && !ev.el.querySelector(".means")) {
+    const m = document.createElement("div"); m.className = "means";
+    const lvl = { urgent: "Check soon", check: "Worth checking", info: "Normal" }[ev.car.level];
+    const b = document.createElement("span"); b.className = "lvl-" + ev.car.level; b.textContent = lvl + ": ";
+    m.append(b, `During "${CAR_STEPS[ev.step][0]}". Could mean: ${ev.car.means}`);
+    ev.el.querySelector(".bar").after(m);
+    carLog.push({ title: ev.name, level: ev.car.level, means: ev.car.means, step: ev.step });
+  }
+  const learned = (ev.check ? ev.check + (ev.relabeledFrom ? ` (model first said ${ev.relabeledFrom})` : "") + " · " : "") +
+    (ev.taught ? `Matches your taught sound (${ev.taught.sure}% close) · ` : "");
+  ev.el.querySelector(".heard").textContent = learned + quick + "Heard as: " + heard + maybe;
+}
+
+function renderNow() {
+  nowEl.innerHTML = "";
+  for (const ev of active.values()) {
+    const s = document.createElement("span");
+    s.className = "chip" + (ev.alert ? " alert" : "");
+    s.textContent = ev.icon + " " + ev.name;
+    nowEl.append(s);
+  }
+}
+
+function notifyAlert(ev) {
+  if (!cfg.vibrate) return;
+  if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]);
+  const f = $("flash"); let n = 0;
+  const blink = () => { f.style.opacity = n % 2 ? 0 : 0.7; if (++n < 6) setTimeout(blink, 180); else f.style.opacity = 0; };
+  blink();
+}
+
+// ---------- speech capture for Sign-Speak transcription ----------
+function pickMime() {
+  for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"])
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+  return "";
+}
+function startRecording(ev) {
+  if (!window.MediaRecorder || recorder) return;
+  const mimeType = pickMime();
+  recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+  recChunks = [];
+  recorder.ondataavailable = e => e.data.size && recChunks.push(e.data);
+  recorder.start();
+  ev.recording = true;
+}
+function stopRecording(ev) {
+  const r = recorder; recorder = null; ev.recording = false;
+  if (!r) return;
+  r.onstop = () => {
+    ev.audio = new Blob(recChunks, { type: r.mimeType || "audio/webm" });
+    if (cfg.autoSpeech) transcribeEvent(ev);
+  };
+  r.stop();
+}
+
+// ---------- Sign-Speak API ----------
+async function api(path, opts = {}) {
+  if (!cfg.apiKey) throw new Error("Add your Sign-Speak key in Settings");
+  const res = await fetch(API + path, {
+    ...opts,
+    headers: { "Authorization": "Bearer " + cfg.apiKey, "Content-Type": "application/json", ...(opts.headers || {}) },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body?.error?.message || `HTTP ${res.status}`);
+  return body;
+}
+async function pollJob(path, id, onTick) {
+  for (let i = 0; i < 90; i++) {
+    const job = await api(`${path}/${id}`);
+    if (job.status === "completed") return job;
+    if (job.status === "failed" || job.status === "canceled")
+      throw new Error(job.error?.message || job.status);
+    onTick && onTick(job.status);
+    await new Promise(r => setTimeout(r, i < 5 ? 1000 : 2000));
+  }
+  throw new Error("Timed out");
+}
+const blobToB64 = b => new Promise((ok, bad) => {
+  const fr = new FileReader();
+  fr.onload = () => ok(String(fr.result).split(",")[1]);
+  fr.onerror = bad; fr.readAsDataURL(b);
+});
+
+async function transcribeEvent(ev) {
+  const box = ev.el.querySelector(".transcript");
+  box.hidden = false;
+  if (!ev.audio) { box.textContent = ev.recording ? "Recording… captions arrive when speech stops." : "No audio saved for this speech."; return; }
+  if (ev.audio.size < 2000) { box.textContent = "Too short to transcribe."; return; }
+  box.textContent = "Transcribing with Sign-Speak…";
+  try {
+    const data = await blobToB64(ev.audio);
+    const job = await api("/audio/transcriptions", {
+      method: "POST",
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({
+        model: "asr.1", language: "en",
+        input: { data, mime_type: ev.audio.type.split(";")[0] },
+      }),
+    });
+    const done = await pollJob("/audio/transcriptions", job.id, s => box.textContent = "Transcribing… (" + s + ")");
+    const segs = done.segments || [];
+    ev.transcript = (done.text || segs.map(s => s.text).join(" ")).trim();
+    box.innerHTML = "";
+    if (!segs.length) box.textContent = ev.transcript || "(no words found)";
+    // Each timed segment shown separately, not merged into one summary
+    for (const s of segs) {
+      const p = document.createElement("div");
+      p.textContent = `[${s.start.toFixed(1)}–${s.end.toFixed(1)} s] ${s.text}`;
+      box.append(p);
+    }
+  } catch (e) { box.textContent = "Transcription failed: " + e.message; }
+}
+
+async function showASL(ev) {
+  const btn = ev.el.querySelector('[data-a="asl"]');
+  const old = ev.el.querySelector("video"); if (old) { old.scrollIntoView({ block: "nearest" }); return; }
+  const text = ev.transcript ? ev.transcript : ev.name;
+  btn.disabled = true; btn.textContent = "Making ASL video…";
+  try {
+    const job = await api("/sign/generations", {
+      method: "POST",
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ model: "slg.3.md", input: { text }, avatar: cfg.avatar }),
+    });
+    const done = await pollJob("/sign/generations", job.id, s => btn.textContent = "ASL: " + s + "…");
+    const v = document.createElement("video");
+    v.src = done.output.url; v.controls = true; v.autoplay = true; v.muted = true; v.playsInline = true; v.loop = true;
+    ev.el.append(v);
+    btn.textContent = "ASL ready";
+  } catch (e) {
+    btn.disabled = false; btn.textContent = "Show in ASL";
+    setStatus("ASL video failed: " + e.message);
+  }
+}
+
+// ---------- settings dialog ----------
+const dlg = $("settings");
+function showStep() {
+  $("stepNum").textContent = carStep + 1; $("stepTotal").textContent = CAR_STEPS.length;
+  $("stepName").textContent = CAR_STEPS[carStep][0]; $("stepHow").textContent = CAR_STEPS[carStep][1];
+  $("stepPrev").disabled = carStep === 0;
+  $("stepNext").textContent = carStep === CAR_STEPS.length - 1 ? "Finish" : "Next step";
+}
+function closeAll() { for (const ev of [...active.values()]) closeEvent(ev); }
+$("carBtn").onclick = () => {
+  closeAll();
+  carMode = !carMode;
+  $("carBtn").setAttribute("aria-pressed", carMode);
+  $("carPanel").hidden = !carMode;
+  if (carMode) { carStep = 0; showStep(); setStatus("Car check mode. Follow each step and tap Start."); }
+  else setStatus(running ? "Listening. Each separate sound gets its own card." : "Tap Start. Each sound shows up as its own card.");
+};
+$("stepPrev").onclick = () => { closeAll(); carStep = Math.max(0, carStep - 1); showStep(); };
+$("stepNext").onclick = () => {
+  closeAll();
+  if (carStep === CAR_STEPS.length - 1) return openReport();
+  carStep++; showStep();
+};
+function reportText() {
+  if (!carLog.length) return "No mechanical sounds were found. That's a good sign, but a quiet test doesn't rule out problems.";
+  const order = { urgent: 0, check: 1, info: 2 }, seen = new Map();
+  for (const e of carLog) {
+    const k = e.title, x = seen.get(k) || { ...e, steps: new Set() };
+    x.steps.add(CAR_STEPS[e.step][0]); seen.set(k, x);
+  }
+  const rows = [...seen.values()].sort((a, b) => order[a.level] - order[b.level]);
+  return rows.map(r => `${{ urgent: "CHECK SOON", check: "WORTH CHECKING", info: "NORMAL" }[r.level]}: ${r.title}, heard during ${[...r.steps].join(", ")}. Could mean: ${r.means}`).join("\n\n");
+}
+function openReport() {
+  const body = $("reportBody"); body.innerHTML = "";
+  const intro = document.createElement("p"); intro.className = "hint";
+  intro.textContent = `Recorded ${new Date().toLocaleString()}. Possible causes only, not a diagnosis.`;
+  body.append(intro);
+  for (const para of reportText().split("\n\n")) { const p = document.createElement("p"); p.textContent = para; body.append(p); }
+  $("reportASL").innerHTML = "";
+  $("report").showModal();
+}
+$("carReport").onclick = openReport;
+$("reportCopy").onclick = () => navigator.clipboard?.writeText("EverySound car sound report\n\n" + reportText()).then(() => $("reportCopy").textContent = "Copied", () => {});
+$("reportSign").onclick = async () => {
+  const btn = $("reportSign"), out = $("reportASL");
+  const summary = carLog.length
+    ? [...new Set(carLog.filter(e => e.level !== "info").map(e => `${e.title} during ${CAR_STEPS[e.step][0]}`))].join(". ") || "Only normal engine sounds were heard."
+    : "No mechanical sounds were found.";
+  btn.disabled = true; btn.textContent = "Making ASL video…";
+  try {
+    const job = await api("/sign/generations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ model: "slg.3.md", input: { text: "Car check. " + summary }, avatar: cfg.avatar }) });
+    const done = await pollJob("/sign/generations", job.id, s => btn.textContent = "ASL: " + s + "…");
+    const v = document.createElement("video");
+    Object.assign(v, { src: done.output.url, controls: true, autoplay: true, muted: true, playsInline: true });
+    v.style.width = "100%"; out.append(v); btn.textContent = "ASL ready";
+  } catch (e) { btn.disabled = false; btn.textContent = "Show in ASL"; out.textContent = "ASL video failed: " + e.message; }
+};
+
+$("teachBtn").onclick = () => { $("teachMsg").textContent = ""; renderProfiles(); $("teach").showModal(); };
+$("teachRec").onclick = teachRecord;
+$("settingsBtn").onclick = () => {
+  $("apiKey").value = cfg.apiKey; $("avatar").value = cfg.avatar;
+  $("sens").value = cfg.sens; $("sensVal").textContent = cfg.sens;
+  $("autoSpeech").checked = cfg.autoSpeech; $("vibrate").checked = cfg.vibrate;
+  dlg.showModal();
+};
+$("sens").oninput = e => $("sensVal").textContent = e.target.value;
+$("saveSettings").onclick = () => {
+  cfg.apiKey = $("apiKey").value.trim();
+  if (cfg.apiKey.startsWith("s8k_sk_"))
+    alert("That is a secret key. Use a publishable key (s8k_pk_…) in a phone app.");
+  cfg.avatar = $("avatar").value; cfg.sens = parseFloat($("sens").value);
+  cfg.autoSpeech = $("autoSpeech").checked; cfg.vibrate = $("vibrate").checked;
+  for (const k of Object.keys(cfg)) store.set(k, cfg[k]);
+};
+toggleBtn.onclick = () => running ? stop() : start();
+
+if ("serviceWorker" in navigator && location.protocol === "https:")
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>

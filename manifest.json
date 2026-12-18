@@ -1,0 +1,14 @@
+{
+  "name": "EverySound",
+  "short_name": "EverySound",
+  "description": "Identifies each separate sound around you, with captions and ASL video from Sign-Speak.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
