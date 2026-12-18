@@ -574,11 +574,52 @@ function impactOrCough(ev) {
   }
 }
 
+// ---------- is it really a voice? ----------
+// Voices have pitch: the vocal cords repeat 80-400 times a second.
+// Paper, plastic and handling noise are random and have no repeating pattern.
+function voicedFraction(x) {
+  const N = 640, H = 320, minLag = Math.floor(SR / 400), maxLag = Math.floor(SR / 80);
+  let loud = 0, voiced = 0, maxE = 0;
+  const energies = [];
+  for (let p = 0; p + N + maxLag <= x.length; p += H) {
+    let e = 0; for (let i = 0; i < N; i++) e += x[p + i] * x[p + i];
+    energies.push(e); maxE = Math.max(maxE, e);
+  }
+  for (let f = 0, p = 0; f < energies.length; f++, p += H) {
+    if (energies[f] < maxE * 0.05 || energies[f] < 1e-4) continue;
+    loud++;
+    let best = 0;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let num = 0, e2 = 0;
+      for (let i = 0; i < N; i++) { num += x[p + i] * x[p + i + lag]; e2 += x[p + i + lag] * x[p + i + lag]; }
+      const r = num / Math.sqrt(energies[f] * e2 + 1e-12);
+      if (r > best) best = r;
+    }
+    if (best > 0.6) voiced++;
+  }
+  return loud ? voiced / loud : 0;
+}
+function checkVoice(ev) {
+  if (!ev.speech) return;
+  const v = voicedFraction(sliceHist(ev.startSample, Math.min(totalSamples, ev.startSample + SR * 6)));
+  if (v >= 0.2) return;
+  ev.notSpeech = true; ev.speech = false;
+  const rustle = [...ev.heard.keys(), ...(ev.others || []).map(o => o[0])].some(l => /rustl|crumpl|crinkl|paper/i.test(l));
+  ev.name = rustle ? "Paper or plastic rustling" : "Handling or movement noise (not speech)";
+  ev.icon = rustle ? "📄" : "✋";
+  ev.check = `No voice pitch found (${Math.round(v * 100)}% voiced): not speech.`;
+  ev.el.querySelector(".name").textContent = ev.name;
+  ev.el.querySelector(".icon").textContent = ev.icon;
+  ev.el.classList.remove("speech");
+  const tx = ev.el.querySelector('[data-a="tx"]'); if (tx) tx.remove();
+}
+
 function closeEvent(ev) {
   active.delete(ev.name);
   ev.endMs = ev.lastSeen + HOP_MS;
   if ([...ev.heard.keys()].some(l => TONAL.test(l))) matchTaught(ev);
   impactOrCough(ev);
+  checkVoice(ev);
   ev.el.classList.remove("live");
   updateCard(ev);
   if (ev.recording) stopRecording(ev);
@@ -798,7 +839,7 @@ function stopRecording(ev) {
   if (!r) return;
   r.onstop = () => {
     ev.audio = new Blob(recChunks, { type: r.mimeType || "audio/webm" });
-    if (cfg.autoSpeech) transcribeEvent(ev);
+    if (cfg.autoSpeech && !ev.notSpeech) transcribeEvent(ev);   // don't spend credit on non-speech
   };
   r.stop();
 }
