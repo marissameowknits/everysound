@@ -473,7 +473,7 @@ function classify(win, now, forced = false) {
     .sort((a, b) => b[1].score - a[1].score);
   const anyActive = [...active.values()].some(e => now - e.startMs < 2000);
   fresh.forEach(([k, g], i) => {
-    const strongest = i === 0 && !anyActive;
+    const strongest = i === 0 && (forced || !anyActive);   // a new sudden sound still gets its own card
     pend.set(k, (pend.get(k) || 0) + 1);
     if (strongest || (pend.get(k) >= 3 && g.score >= thr * 1.2)) { pend.delete(k); openEvent(g, now, groups); }
   });
