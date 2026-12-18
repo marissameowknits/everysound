@@ -95,6 +95,7 @@
   <button id="settingsBtn" aria-label="Settings">⚙️</button>
   <button id="toggle" class="primary">Start listening</button>
 </header>
+<button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">📲 Install EverySound as an app</button>
 <div id="status" role="status">Tap Start. Each sound shows up as its own card.</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
@@ -185,6 +186,22 @@
   </form>
 </dialog>
 
+<script>
+  // Chrome fires this when the app can be installed; we show our own button.
+  let deferredInstall = null;
+  window.addEventListener("beforeinstallprompt", e => {
+    e.preventDefault(); deferredInstall = e;
+    const b = document.getElementById("installBtn"); b.hidden = false;
+    b.onclick = async () => {
+      deferredInstall.prompt();
+      const r = await deferredInstall.userChoice; deferredInstall = null;
+      if (r.outcome === "accepted") b.hidden = true;
+    };
+  });
+  window.addEventListener("appinstalled", () => { document.getElementById("installBtn").hidden = true; });
+  if ("serviceWorker" in navigator && location.protocol === "https:")
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
 <script type="module">
 import { FilesetResolver, AudioClassifier }
   from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@0.10.14/audio_bundle.mjs";
