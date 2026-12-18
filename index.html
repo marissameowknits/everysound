@@ -106,7 +106,7 @@
   <button id="guideBtn" style="flex:1">❓ Guide</button>
   <button id="feedbackBtn" style="flex:1">💬 Feedback</button>
 </div>
-<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 15:30</div>
+<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 15:45</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
   <div class="stepbox">
@@ -159,6 +159,8 @@
     <div class="hint" id="tourStep"></div>
     <h2 id="tourTitle" style="margin:4px 0 8px"></h2>
     <div id="tourText" style="white-space:pre-line"></div>
+    <div id="tourASL"></div>
+    <div class="row" style="justify-content:flex-start;margin-top:6px"><button id="tourSign" type="button">🤟 Show in ASL</button></div>
     <div id="tourAct" class="row" style="justify-content:flex-start"></div>
     <div class="row" style="justify-content:space-between">
       <button id="tourSkip" type="button">Skip tour</button>
@@ -169,8 +171,9 @@
 
 <dialog id="guide">
   <form method="dialog" onsubmit="return false">
-    <h2 style="margin-top:0">❓ Guide</h2>
-    <p class="hint">Ask how to do something, or tell me what's wrong. You can type or sign.</p>
+    <div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;flex:1">❓ Guide</h2>
+      <button id="aslMode" type="button" aria-pressed="false" style="font-size:14px">🤟 ASL: Off</button></div>
+    <p class="hint">Ask how to do something, or tell me what's wrong. You can type or sign. Turn on ASL to see every answer signed.</p>
     <div id="guideChat" style="max-height:45vh;overflow:auto"></div>
     <div id="guideTopics" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0"></div>
     <video id="guideVideo" playsinline muted autoplay hidden style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:#000;transform:scaleX(-1)"></video>
@@ -797,6 +800,26 @@ const ACT = {
   ssSite:  ["About Sign-Speak ↗", () => { window.open("https://www.sign-speak.com", "_blank", "noopener"); }],
   testVib: ["Feel the doorbell pattern", () => { if (navigator.vibrate) { navigator.vibrate([200, 150, 200]); return "That was the doorbell: short-short."; } return "This phone doesn't allow web apps to vibrate (iPhones don't)."; }],
 };
+// ASL videos for guide and tour text, cached so the same answer isn't paid for twice.
+const aslCache = new Map();
+async function aslVideoFor(text, onStatus) {
+  const key = text.trim();
+  if (aslCache.has(key)) return aslCache.get(key);
+  const job = await api("/sign/generations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
+    body: JSON.stringify({ model: "slg.3.md", input: { text: key }, avatar: cfg.avatar }) });
+  const done = await pollJob("/sign/generations", job.id, onStatus);
+  aslCache.set(key, done.output.url); return done.output.url;
+}
+function aslPlayer(url) {
+  const v = document.createElement("video");
+  Object.assign(v, { src: url, controls: true, autoplay: true, muted: true, playsInline: true, loop: false });
+  v.style.cssText = "width:100%;margin-top:6px;border-radius:10px;background:#000"; return v;
+}
+// Keep signed text short and plain: drop emoji, keep the first 2 sentences.
+const aslText = t => t.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, "").replace(/\s+/g, " ").split(/(?<=\.)\s/).slice(0, 2).join(" ").trim();
+let aslMode = store.get("guideASL", false);
+function showAslMode() { const b = $("aslMode"); b.textContent = aslMode ? "🤟 ASL: On" : "🤟 ASL: Off"; b.setAttribute("aria-pressed", aslMode); b.style.background = aslMode ? "var(--accent)" : ""; b.style.color = aslMode ? "#04263a" : ""; }
+
 function setSens(dir) {   // dir +1 = less sensitive, -1 = more
   const i = SENS.findIndex(([v]) => v === cfg.sens), j = Math.min(4, Math.max(0, (i < 0 ? 2 : i) - dir));
   cfg.sens = SENS[j][0]; store.set("sens", cfg.sens);
@@ -853,18 +876,16 @@ function guideSay(who, text, acts = []) {
       b.onclick = () => { const r = ACT[a][1](); if (typeof r === "string") guideSay("guide", r); };
       row.append(b);
     }
-    const sb = document.createElement("button"); sb.type = "button"; sb.textContent = "Show in ASL"; sb.style.cssText = "font-size:14px;padding:6px 10px;min-height:36px;background:var(--line)";
+    const sb = document.createElement("button"); sb.type = "button"; sb.textContent = "🤟 Show in ASL"; sb.style.cssText = "font-size:14px;padding:6px 10px;min-height:36px;background:var(--line)";
     sb.onclick = async () => {
+      if (!cfg.apiKey) { $("guideMsg").textContent = "ASL videos need your Sign-Speak key in ⚙️ Settings."; return; }
       sb.disabled = true; sb.textContent = "Making ASL video…";
       try {
-        const job = await api("/sign/generations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
-          body: JSON.stringify({ model: "slg.3.md", input: { text: text.split(/(?<=\.)\s/).slice(0, 2).join(" ") }, avatar: cfg.avatar }) });
-        const done = await pollJob("/sign/generations", job.id, st => sb.textContent = "ASL: " + st + "…");
-        const v = document.createElement("video");
-        Object.assign(v, { src: done.output.url, controls: true, autoplay: true, muted: true, playsInline: true });
-        v.style.cssText = "width:100%;margin-top:6px;border-radius:10px"; d.append(v); sb.textContent = "ASL ready";
-      } catch (e) { sb.disabled = false; sb.textContent = "Show in ASL"; $("guideMsg").textContent = "ASL video failed: " + e.message; }
+        const url = await aslVideoFor(aslText(text), st => sb.textContent = "ASL: " + st + "…");
+        d.append(aslPlayer(url)); sb.remove(); chat.scrollTop = chat.scrollHeight;
+      } catch (e) { sb.disabled = false; sb.textContent = "🤟 Show in ASL"; $("guideMsg").textContent = "ASL video failed: " + e.message; }
     };
+    if (aslMode && cfg.apiKey) setTimeout(() => sb.click(), 0);
     row.append(sb); d.append(row);
   }
   chat.append(d); chat.scrollTop = chat.scrollHeight;
@@ -887,7 +908,12 @@ function openGuide() {
 let guideCam = null;
 function stopGuideCam() { guideCam && guideCam.getTracks().forEach(t => t.stop()); guideCam = null; $("guideVideo").hidden = true; }
 function closeGuideAll() { stopGuideCam(); if ($("guide").open) $("guide").close(); }
-$("guideBtn").onclick = openGuide;
+$("guideBtn").onclick = () => { showAslMode(); openGuide(); };
+$("aslMode").onclick = () => {
+  aslMode = !aslMode; store.set("guideASL", aslMode); showAslMode();
+  if (aslMode && !cfg.apiKey) $("guideMsg").textContent = "ASL needs your Sign-Speak key in ⚙️ Settings.";
+  else if (aslMode) { const last = [...$("guideChat").querySelectorAll("button")].reverse().find(b => b.textContent.includes("Show in ASL")); last && last.click(); }
+};
 $("guideClose").onclick = closeGuideAll;
 $("guide").addEventListener("close", stopGuideCam);
 $("guideAskBtn").onclick = () => { guideAsk($("guideInput").value); $("guideInput").value = ""; };
@@ -937,9 +963,20 @@ function showTour() {
   const ar = $("tourAct"); ar.innerHTML = "";
   if (act) { const b = document.createElement("button"); b.type = "button"; b.textContent = ACT[act][0];
     b.onclick = () => { const r = ACT[act][1](); if (typeof r === "string") $("tourText").textContent = text + "\n\n" + r; }; ar.append(b); }
+  $("tourASL").innerHTML = ""; const ts = $("tourSign"); ts.disabled = false; ts.textContent = "🤟 Show in ASL";
+  if (aslMode && cfg.apiKey) setTimeout(() => ts.click(), 0);
   $("tourBack").disabled = tourI === 0;
   $("tourNext").textContent = tourI === TOUR.length - 1 ? "Done" : "Next";
 }
+$("tourSign").onclick = async () => {
+  const ts = $("tourSign"), step = tourI, [title, text] = TOUR[step];
+  if (!cfg.apiKey) { $("tourASL").textContent = "ASL videos need your Sign-Speak key. You can add it in ⚙️ Settings after the tour."; return; }
+  ts.disabled = true; ts.textContent = "Making ASL video…";
+  try {
+    const url = await aslVideoFor(aslText(title + ". " + text), st => ts.textContent = "ASL: " + st + "…");
+    if (step === tourI) { $("tourASL").replaceChildren(aslPlayer(url)); ts.textContent = "ASL ready"; }
+  } catch (e) { ts.disabled = false; ts.textContent = "🤟 Show in ASL"; $("tourASL").textContent = "ASL video failed: " + e.message; }
+};
 function startTour() { tourI = 0; showTour(); $("tour").showModal(); }
 $("tourBack").onclick = () => { tourI = Math.max(0, tourI - 1); showTour(); };
 $("tourNext").onclick = () => { if (tourI === TOUR.length - 1) { $("tour").close(); store.set("toured", true); } else { tourI++; showTour(); } };
