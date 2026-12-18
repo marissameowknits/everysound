@@ -106,7 +106,7 @@
   <button id="guideBtn" style="flex:1">❓ Guide</button>
   <button id="feedbackBtn" style="flex:1">💬 Feedback</button>
 </div>
-<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 15:20</div>
+<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 15:30</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
   <div class="stepbox">
@@ -130,6 +130,7 @@
     <h2 style="margin-top:0">Settings</h2>
     <label for="apiKey">Sign-Speak publishable key (s8k_pk_…)</label>
     <input id="apiKey" type="password" autocomplete="off" placeholder="s8k_pk_...">
+    <div class="hint" style="margin-top:4px">No key yet? <a href="https://client.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accent)">Get one from Sign-Speak</a> (create a Publishable key).</div>
     <label for="avatar">ASL avatar</label>
     <select id="avatar">
       <option value="default-female">default-female</option>
@@ -183,6 +184,7 @@
       <button id="guideClose" type="button">Close</button>
     </div>
     <div id="guideMsg" class="hint" role="status"></div>
+    <p class="hint" style="margin:10px 0 0;text-align:center">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accent)">Sign-Speak</a></p>
   </form>
 </dialog>
 
@@ -791,6 +793,8 @@ const ACT = {
   vibOn:   ["Turn on vibration", () => { cfg.vibrate = true; store.set("vibrate", true); return "Done. Vibration and flash are on."; }],
   capOn:   ["Turn on captions", () => { cfg.autoSpeech = true; store.set("autoSpeech", true); return "Done. Speech will be captioned automatically."; }],
   capOff:  ["Turn off captions", () => { cfg.autoSpeech = false; store.set("autoSpeech", false); return "Done. Speech won't be sent for captions unless you tap Transcribe."; }],
+  ssKey:   ["Get a Sign-Speak key ↗", () => { window.open("https://client.sign-speak.com", "_blank", "noopener"); return "Opened the Sign-Speak dashboard. Go to API keys, create a Publishable key, copy it, and paste it in ⚙️ Settings."; }],
+  ssSite:  ["About Sign-Speak ↗", () => { window.open("https://www.sign-speak.com", "_blank", "noopener"); }],
   testVib: ["Feel the doorbell pattern", () => { if (navigator.vibrate) { navigator.vibrate([200, 150, 200]); return "That was the doorbell: short-short."; } return "This phone doesn't allow web apps to vibrate (iPhones don't)."; }],
 };
 function setSens(dir) {   // dir +1 = less sensitive, -1 = more
@@ -802,7 +806,7 @@ function setSens(dir) {   // dir +1 = less sensitive, -1 = more
 const HELP = [
   [/how.*(use|work|start)|get(ting)? started|begin|first time|new|help me/, "Tap the blue Start listening button and allow the microphone. Each sound in the room then shows up as its own card, newest on top. Keep the app open and the screen on while you want it listening.", ["start"]],
   [/microphone|mic|permission|could not start|won.?t start|not listening/, "The app needs microphone permission. In Chrome: ⋮ → Settings → Site settings → Microphone, and allow marissameowknits.github.io. Then close and reopen EverySound and tap Start listening.", ["start"]],
-  [/key|sign.?speak|caption.*(not|no)|asl.*(not|fail)|video.*fail|failed/, "Captions and ASL videos need a Sign-Speak publishable key (starts with s8k_pk_). Paste it in ⚙️ Settings and tap Save. Sound cards work without a key.", ["settings"]],
+  [/key|sign.?speak|caption.*(not|no)|asl.*(not|fail)|video.*fail|failed/, "Captions and ASL videos need a Sign-Speak publishable key (starts with s8k_pk_). Paste it in ⚙️ Settings and tap Save. Sound cards work without a key.", ["ssKey", "settings"]],
   [/read.*card|card.*mean|what.*mean|percent|%|heard as|peak|the bar/, "Each card is one sound. The title is the everyday name. \"Heard as\" shows what the sound model heard and how sure it was. \"Could also be\" lists close second guesses. The bar shows how sure it was at the loudest moment.", []],
   [/unclear|❔|question mark|maybe/, "❔ Unclear means the model wasn't very sure (under 40%). The card shows its best guess as \"maybe\". Tap ✏️ Name this sound to tell the app what it really was.", []],
   [/wrong|mistake|incorrect|not right|mislabel|called it|said.*(cough|speech)/, "Tap ✏️ Name this sound on the card and type what it really was. The app learns it and uses your name next time. You can also send it as feedback so we can fix it for everyone.", ["feedback"]],
@@ -828,9 +832,10 @@ const HELP = [
   [/update|version|old|new version/, "The version is shown under the Summary button. To update, close EverySound completely and reopen it. GitHub can take up to 10 minutes to show a new version.", []],
   [/delete|remove|forget|clear/, "Delete a taught sound in 🎓 My sounds. Undo an ignored sound in ⚙️ Settings. Sound cards clear when you close the app.", ["teach", "settings"]],
   [/feedback|bug|glitch|report|suggest|idea|broken|crash/, "Tap 💬 Feedback, pick a type, and describe what happened. It includes your last 5 cards so we can see the problem.", ["feedback"]],
+  [/what is sign.?speak|who.*sign.?speak|about sign.?speak|powered/, "Sign-Speak makes the AI behind EverySound's captions, sign reading (IRIS 5) and ASL avatar videos. Sound detection itself runs on your phone.", ["ssSite", "ssKey"]],
   [/button|what.*(do|does)|menu|icons?/, "🤟 Ask a question in ASL. 🚗 Car check. 🎓 Teach your own sounds. ⚙️ Settings. 📋 Summary of what happened. ❓ This guide. 💬 Send feedback. On cards: Show in ASL, ✏️ Name this sound, 🔇 Ignore.", []],
 ];
-const TOPIC_CHIPS = ["How do I start?", "Too many cards", "It missed a sound", "TV takes over", "Teach my microwave", "Wrong name", "Vibration", "What do the buttons do?"];
+const TOPIC_CHIPS = ["How do I start?", "Get a Sign-Speak key", "Too many cards", "It missed a sound", "TV takes over", "Teach my microwave", "Wrong name", "Vibration", "What do the buttons do?"];
 function guideAnswer(q) {
   const t = (q || "").toLowerCase();
   let best = null, bestN = 0;
@@ -922,7 +927,7 @@ const TOUR = [
   ["Too much speech or TV?", "You can ignore speech and TV so other sounds stand out. You can change this anytime in ⚙️ Settings.", "hideTV"],
   ["Teach your home", "In 🎓 My sounds, teach your microwave, dryer, doorbell, cat or anything else, so the app calls them by your names.", null],
   ["Feel it without looking", "Each important sound has its own vibration: short-short for the doorbell, three long buzzes for an alarm. 📋 Summary shows what happened while you were away.", "testVib"],
-  ["Captions and ASL", "Add your Sign-Speak key in ⚙️ Settings for speech captions and ASL videos. 🤟 lets you sign questions. Tap ❓ Guide anytime for help.", "settings"],
+  ["Captions and ASL", "Captions, sign reading and ASL videos are powered by Sign-Speak. Get a free publishable key from Sign-Speak and paste it in ⚙️ Settings. 🤟 lets you sign questions. Tap ❓ Guide anytime for help.", "ssKey"],
 ];
 let tourI = 0;
 function showTour() {
