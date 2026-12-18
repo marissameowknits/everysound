@@ -167,7 +167,7 @@
 <dialog id="teach">
   <form method="dialog">
     <h2 style="margin-top:0">My sounds</h2>
-    <p class="hint">Teach EverySound the beeps in your home, like your microwave, oven timer, dryer or dishwasher. The app learns each one's pitch and beep pattern.</p>
+    <p class="hint">Teach EverySound any sound in your home: your microwave or dryer beep, your cat, the front door, scratching the couch. Beeps are learned by pitch and pattern; other sounds by how they sound to the model.</p>
     <label for="teachName">Name</label>
     <input id="teachName" type="text" placeholder="Microwave done" list="teachIdeas">
     <datalist id="teachIdeas">
@@ -175,6 +175,7 @@
       <option value="Dishwasher done"><option value="Washer done"><option value="Dryer done">
       <option value="Fridge door open"><option value="Coffee maker ready"><option value="Rice cooker done">
       <option value="Thermostat"><option value="Air fryer done"><option value="Phone timer">
+      <option value="Scratching the couch"><option value="My cat"><option value="Front door"><option value="Garage door"><option value="Stairs creaking">
     </datalist>
     <label><input id="teachAlert" type="checkbox"> Flash and vibrate when I hear this</label>
     <div class="row" style="justify-content:flex-start">
@@ -247,6 +248,7 @@ const FRIENDLY = [
   [/^(smash, crash|breaking|shatter|glass|crack)$/i, "Something broke", "💥", true],
   [/^(chink, clink|clang|coin \(dropping\))$/i, "Metal or glass clink (keys, coins, utensil)", "🔑", false],
   [/^keys jangling$/i, "Keys jangling", "🔑", false],
+  [/^(scratch|scratching \(performance technique\)|scrape|rub|squish|sanding|filing \(rasp\))$/i, "Scratching or rubbing", "🖐️", false],
   [/^(dishes, pots, and pans|cutlery, silverware)$/i, "Dishes or utensils", "🍽️", false],
   [/^cough$/i, "Someone coughed", "😷", false],
   [/^throat clearing$/i, "Someone cleared their throat", "😷", false],
@@ -372,6 +374,7 @@ function sliceHist(fromSample, toSample) {   // absolute sample numbers
 }
 let running = false, t0 = 0;
 const pend = new Map();
+const vecs = [];   // recent per-window score fingerprints
 let bgLevel = 0.005, lastOnset = 0, pendingOnset = 0, lastOnsetSample = -1;
 const active = new Map();   // category -> event object
 let evCounter = 0;
@@ -384,8 +387,8 @@ async function loadModel() {
     "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@0.10.14/wasm");
   classifier = await AudioClassifier.createFromOptions(fileset, {
     baseOptions: { modelAssetPath: MODEL_URL },
-    maxResults: 10,
-    scoreThreshold: 0.1,
+    maxResults: -1,          // all 521 scores, used as a sound fingerprint
+    scoreThreshold: 0.02,
   });
 }
 
@@ -461,7 +464,12 @@ function classify(win, now, forced = false) {
   try { results = classifier.classify(win, SR); } catch { return; }
   // Raw model labels, then grouped into everyday events
   const groups = new Map();   // friendly key -> { score, raw: Map(label -> score), info }
+  const vec = {};
+  for (const r of results) for (const c of (r.classifications[0]?.categories || []))
+    vec[c.categoryName] = Math.max(vec[c.categoryName] || 0, c.score);
+  vecs.push({ t: now, vec }); while (vecs.length && now - vecs[0].t > 15000) vecs.shift();
   for (const r of results) for (const c of (r.classifications[0]?.categories || [])) {
+    if (c.score < 0.1) continue;
     const raw = c.categoryName;
     if (IGNORE.test(raw)) continue;
     const info = friendlyFor(raw);
@@ -620,6 +628,13 @@ function closeEvent(ev) {
   if ([...ev.heard.keys()].some(l => TONAL.test(l))) matchTaught(ev);
   impactOrCough(ev);
   checkVoice(ev);
+  matchTaughtSound(ev);
+  // A weak guess is shown as a guess, not a fact.
+  if (ev.peak < 0.4 && !ev.taught && !ev.check && !ev.relabeledFrom && !ev.speech) {
+    ev.unsure = true;
+    ev.el.querySelector(".name").textContent = "Unclear sound, maybe: " + ev.name;
+    ev.el.querySelector(".icon").textContent = "❔";
+  }
   ev.el.classList.remove("live");
   updateCard(ev);
   if (ev.recording) stopRecording(ev);
@@ -696,19 +711,50 @@ function profileDistance(a, b) {
   return f + len * 2 + gap * 1.5 + Math.min(Math.abs(a.count - b.count), 3) * 0.3;
 }
 
+function avgVec(fromMs, toMs, onlyLoud = false) {
+  const out = {}; let n = 0;
+  for (const { t, vec } of vecs) {
+    if (t < fromMs || t > toMs) continue;
+    const top = Math.max(0, ...Object.entries(vec).filter(([k]) => !IGNORE.test(k)).map(([, v]) => v));
+    if (onlyLoud && top < 0.15) continue;
+    for (const [k, v] of Object.entries(vec)) if (!IGNORE.test(k)) out[k] = (out[k] || 0) + v;
+    n++;
+  }
+  if (!n) return null;
+  for (const k in out) out[k] /= n;
+  return out;
+}
+function cosine(a, b) {
+  let dot = 0, na = 0, nb = 0;
+  for (const k in a) { na += a[k] * a[k]; if (b[k]) dot += a[k] * b[k]; }
+  for (const k in b) nb += b[k] * b[k];
+  return dot / Math.sqrt(na * nb + 1e-12);
+}
+function applyTaught(ev, pr, sure) {
+  ev.taught = { name: pr.name, sure }; ev.name = pr.name; ev.icon = "🎓";
+  ev.el.querySelector(".name").textContent = pr.name;
+  ev.el.querySelector(".icon").textContent = "🎓";
+  if (pr.alert && !ev.alert) { ev.alert = true; ev.el.classList.add("alert"); notifyAlert(ev); }
+  updateCard(ev);
+}
+// Any taught sound: compare this sound's fingerprint with each taught one.
+function matchTaughtSound(ev) {
+  if (ev.taught) return;
+  const list = profiles.filter(p => p.vec); if (!list.length) return;
+  const v = avgVec(ev.startMs - 100, (ev.endMs || performance.now()) + 100); if (!v) return;
+  let best = null, bestS = 0;
+  for (const pr of list) { const c = cosine(v, pr.vec); if (c > bestS) { bestS = c; best = pr; } }
+  if (best && bestS >= 0.82) applyTaught(ev, best, Math.round(bestS * 100));
+}
+
 function matchTaught(ev) {
-  if (!profiles.length) return;
+  if (!profiles.some(p => p.hz)) return;
   const clip = sliceHist(ev.startSample, totalSamples);
   const p = beepProfile(clip); if (!p) return;
   let best = null, bestD = Infinity;
-  for (const pr of profiles) { const d = profileDistance(p, pr); if (d < bestD) { bestD = d; best = pr; } }
+  for (const pr of profiles.filter(q => q.hz)) { const d = profileDistance(p, pr); if (d < bestD) { bestD = d; best = pr; } }
   if (!best || bestD > 2.2) return;
-  ev.taught = { name: best.name, sure: Math.max(0, Math.round(100 - bestD * 30)) };
-  ev.name = best.name; ev.icon = "🎓";
-  ev.el.querySelector(".name").textContent = best.name;
-  ev.el.querySelector(".icon").textContent = "🎓";
-  if (best.alert && !ev.alert) { ev.alert = true; ev.el.classList.add("alert"); notifyAlert(ev); }
-  updateCard(ev);
+  applyTaught(ev, best, Math.max(0, Math.round(100 - bestD * 30)));
 }
 
 function renderProfiles() {
@@ -720,7 +766,7 @@ function renderProfiles() {
     li.querySelector("span").innerHTML = "";
     const name = document.createElement("strong"); name.textContent = pr.name;
     const info = document.createElement("small");
-    info.textContent = `${pr.hz} Hz · ${pr.count} beep${pr.count > 1 ? "s" : ""} · ${pr.lenMs} ms each${pr.alert ? " · alert" : ""}`;
+    info.textContent = (pr.hz ? `Beep: ${pr.hz} Hz · ${pr.count} beep${pr.count > 1 ? "s" : ""} · ${pr.lenMs} ms each` : `Sound: ${pr.top || "learned"}`) + (pr.alert ? " · alert" : "");
     li.querySelector("span").append(name, info);
     li.querySelector("button").onclick = () => { profiles.splice(i, 1); store.set("profiles", profiles); renderProfiles(); };
     ul.append(li);
@@ -732,17 +778,26 @@ async function teachRecord() {
   if (!name) { msg.textContent = "Give the sound a name first."; return; }
   if (!running) { await start(); if (!running) { msg.textContent = "Microphone didn't start."; return; } }
   btn.disabled = true;
-  const from = totalSamples;
+  const from = totalSamples, fromMs = performance.now();
   for (let s = 8; s > 0; s--) {
-    msg.textContent = `Listening… make "${name}" beep now (${s})`;
+    msg.textContent = `Listening… make the "${name}" sound now, a few times (${s})`;
     await new Promise(r => setTimeout(r, 1000));
   }
   btn.disabled = false;
+  const alert = $("teachAlert").checked;
   const p = beepProfile(sliceHist(from, totalSamples));
-  if (!p) { msg.textContent = "I didn't hear a clear beep. Hold the phone closer and try again."; return; }
-  profiles.push({ name, alert: $("teachAlert").checked, ...p });
+  if (p) {
+    profiles.push({ name, alert, ...p });
+    msg.textContent = `Learned "${name}" as a beep: ${p.hz} Hz, ${p.count} beep${p.count > 1 ? "s" : ""}.`;
+  } else {
+    const v = avgVec(fromMs, performance.now(), true);
+    if (!v) { msg.textContent = "I didn't hear the sound clearly. Hold the phone closer and try again."; return; }
+    const keep = Object.entries(v).sort((a, b) => b[1] - a[1]).slice(0, 40);
+    profiles.push({ name, alert, vec: Object.fromEntries(keep), top: keep.slice(0, 2).map(([k]) => k).join(", ") });
+    msg.textContent = `Learned "${name}". It sounds to the model like: ${keep.slice(0, 2).map(([k]) => k).join(", ")}.`;
+  }
+  msg.textContent += " Teach it again to make it more reliable.";
   store.set("profiles", profiles);
-  msg.textContent = `Learned "${name}": ${p.hz} Hz, ${p.count} beep${p.count > 1 ? "s" : ""}. Teach it again to make it more reliable.`;
   renderProfiles();
 }
 
