@@ -243,7 +243,7 @@ const FRIENDLY = [
   [/^(baby cry, infant cry)$/i, "Baby crying", "👶", true],
   [/^(shout|yell|screaming|children shouting)$/i, "Someone shouting", "📢", true],
   [/^(whistling)$/i, "Someone whistling", "😗", false],
-  [/^(clapping|applause|finger snapping)$/i, "Clapping or snapping", "👏", false],
+  [/^(clapping|applause|finger snapping|hands|slap, smack)$/i, "Clapping or snapping", "👏", false],
   [/^(knock)$/i, "Knock on a door", "🚪", false],
   [/^(tap)$/i, "Tapping", "👆", false],
   [/^(doorbell|ding-dong)$/i, "Doorbell", "🔔", false],
@@ -354,6 +354,7 @@ function sliceHist(fromSample, toSample) {   // absolute sample numbers
   return out;
 }
 let running = false, t0 = 0;
+const pend = new Map();
 let bgLevel = 0.005, lastOnset = 0, pendingOnset = 0, lastOnsetSample = -1;
 const active = new Map();   // category -> event object
 let evCounter = 0;
@@ -463,10 +464,20 @@ function classify(win, now, forced = false) {
         for (const [l, s] of g.raw) ev.heard.set(l, Math.max(ev.heard.get(l) || 0, s));
         updateCard(ev);
       }
-    } else if (g.score >= thr) {
-      openEvent(g, now, groups);
     }
   }
+  // One sound, one card: in each moment only the strongest new label opens a card.
+  // A weaker label gets its own card only if it keeps showing up on its own
+  // for 3 windows in a row (a real second sound, like talking over music).
+  const fresh = [...groups.entries()].filter(([k, g]) => !active.has(k) && g.score >= thr)
+    .sort((a, b) => b[1].score - a[1].score);
+  const anyActive = [...active.values()].some(e => now - e.startMs < 2000);
+  fresh.forEach(([k, g], i) => {
+    const strongest = i === 0 && !anyActive;
+    pend.set(k, (pend.get(k) || 0) + 1);
+    if (strongest || (pend.get(k) >= 3 && g.score >= thr * 1.2)) { pend.delete(k); openEvent(g, now, groups); }
+  });
+  for (const k of [...pend.keys()]) if (!fresh.some(([f]) => f === k)) pend.delete(k);
   for (const ev of [...active.values()]) {
     if (now - ev.lastSeen > END_AFTER_MS) closeEvent(ev);
     else if (ev.speech && now - ev.startMs > MAX_SPEECH_MS) {
@@ -823,7 +834,8 @@ async function transcribeEvent(ev) {
     const segs = done.segments || [];
     ev.transcript = (done.text || segs.map(s => s.text).join(" ")).trim();
     box.innerHTML = "";
-    if (!segs.length) box.textContent = ev.transcript || "(no words found)";
+    if (!segs.length) box.textContent = ev.transcript || "No words found. This may not have been speech.";
+    if (!ev.transcript) { ev.el.querySelector(".name").textContent = "Voice-like sound (no words)"; ev.el.classList.remove("speech"); }
     // Each timed segment shown separately, not merged into one summary
     for (const s of segs) {
       const p = document.createElement("div");
