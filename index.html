@@ -97,7 +97,7 @@
 </header>
 <button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">📲 Install EverySound as an app</button>
 <div id="status" role="status">Tap Start. Each sound shows up as its own card.</div>
-<div style="padding:0 16px;color:var(--muted);font-size:12px">Version 2026-12-18 12:20</div>
+<div style="padding:0 16px;color:var(--muted);font-size:12px">Version 2026-12-18 14:15</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
   <div class="stepbox">
@@ -252,6 +252,8 @@ const FRIENDLY = [
   [/^(throbbing|heart sounds, heartbeat|heart murmur|thump|bass drum|boom)$/i, "Thumping or low pulsing (footsteps, bumping or bass)", "📦", false],
   [/^(scratch|scratching \(performance technique\)|scrape|rub|squish|sanding|filing \(rasp\))$/i, "Scratching or rubbing", "🖐️", false],
   [/^(dishes, pots, and pans|cutlery, silverware)$/i, "Dishes or utensils", "🍽️", false],
+  [/^(chewing, mastication|biting|crunch|gulp|slurp|gargling)$/i, "Someone eating or chewing", "😋", false],
+  [/^(television|radio)$/i, "TV or radio", "📺", false],
   [/^cough$/i, "Someone coughed", "😷", false],
   [/^throat clearing$/i, "Someone cleared their throat", "😷", false],
   [/^sneeze$/i, "Someone sneezed", "🤧", false],
@@ -493,18 +495,27 @@ function classify(win, now, forced = false) {
       }
     }
   }
-  // One sound, one card: in each moment only the strongest new label opens a card.
-  // A weaker label gets its own card only if it keeps showing up on its own
-  // for 3 windows in a row (a real second sound, like talking over music).
-  const fresh = [...groups.entries()].filter(([k, g]) => !active.has(k) && g.score >= thr)
+  // One sound, one card, but more than one sound at a time is allowed.
+  // Labels that show up in the same instant a sound starts are usually the same sound
+  // (a snap also scoring "Hands" and "Speech"), so they are merged.
+  // A label that shows up while another sound is already going (eating while the TV is on)
+  // is a second sound: it gets its own card after 2 hits, and a lower bar, because the
+  // ongoing sound partly drowns it out.
+  const justStarted = [...active.values()].some(e => now - e.startMs < 1500);
+  const ongoing = [...active.values()].some(e => now - e.startMs >= 3000);
+  const bar = ongoing ? thr * 0.7 : thr;
+  const fresh = [...groups.entries()].filter(([k, g]) => !active.has(k) && g.score >= bar)
     .sort((a, b) => b[1].score - a[1].score);
-  const anyActive = [...active.values()].some(e => now - e.startMs < 2000);
   fresh.forEach(([k, g], i) => {
-    const strongest = i === 0 && (forced || !anyActive);   // a new sudden sound still gets its own card
+    const strongest = i === 0 && g.score >= thr && (forced || !justStarted);
     pend.set(k, (pend.get(k) || 0) + 1);
-    if (strongest || (pend.get(k) >= 3 && g.score >= thr * 1.2)) { pend.delete(k); openEvent(g, now, groups); }
+    const need = justStarted ? 3 : 2;
+    if (strongest || pend.get(k) >= need) { pend.delete(k); openEvent(g, now, groups); }
   });
-  for (const k of [...pend.keys()]) if (!fresh.some(([f]) => f === k)) pend.delete(k);
+  // Bursty sounds like chewing come and go, so a missed window only counts down, not to zero.
+  for (const k of [...pend.keys()]) if (!fresh.some(([f]) => f === k)) {
+    const n = pend.get(k) - 1; n > 0 ? pend.set(k, n) : pend.delete(k);
+  }
   for (const ev of [...active.values()]) {
     if (now - ev.lastSeen > END_AFTER_MS) closeEvent(ev);
     else if (ev.speech && now - ev.startMs > MAX_SPEECH_MS) {
