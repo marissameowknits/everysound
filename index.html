@@ -806,6 +806,7 @@ function setSens(dir) {   // dir +1 = less sensitive, -1 = more
 const HELP = [
   [/how.*(use|work|start)|get(ting)? started|begin|first time|new|help me/, "Tap the blue Start listening button and allow the microphone. Each sound in the room then shows up as its own card, newest on top. Keep the app open and the screen on while you want it listening.", ["start"]],
   [/microphone|mic|permission|could not start|won.?t start|not listening/, "The app needs microphone permission. In Chrome: ⋮ → Settings → Site settings → Microphone, and allow marissameowknits.github.io. Then close and reopen EverySound and tap Start listening.", ["start"]],
+  [/what is sign.?speak|who.*sign.?speak|about sign.?speak|powered/, "Sign-Speak makes the AI behind EverySound's captions, sign reading (IRIS 5) and ASL avatar videos. Sound detection itself runs on your phone.", ["ssSite", "ssKey"]],
   [/key|sign.?speak|caption.*(not|no)|asl.*(not|fail)|video.*fail|failed/, "Captions and ASL videos need a Sign-Speak publishable key (starts with s8k_pk_). Paste it in ⚙️ Settings and tap Save. Sound cards work without a key.", ["ssKey", "settings"]],
   [/read.*card|card.*mean|what.*mean|percent|%|heard as|peak|the bar/, "Each card is one sound. The title is the everyday name. \"Heard as\" shows what the sound model heard and how sure it was. \"Could also be\" lists close second guesses. The bar shows how sure it was at the loudest moment.", []],
   [/unclear|❔|question mark|maybe/, "❔ Unclear means the model wasn't very sure (under 40%). The card shows its best guess as \"maybe\". Tap ✏️ Name this sound to tell the app what it really was.", []],
@@ -832,7 +833,6 @@ const HELP = [
   [/update|version|old|new version/, "The version is shown under the Summary button. To update, close EverySound completely and reopen it. GitHub can take up to 10 minutes to show a new version.", []],
   [/delete|remove|forget|clear/, "Delete a taught sound in 🎓 My sounds. Undo an ignored sound in ⚙️ Settings. Sound cards clear when you close the app.", ["teach", "settings"]],
   [/feedback|bug|glitch|report|suggest|idea|broken|crash/, "Tap 💬 Feedback, pick a type, and describe what happened. It includes your last 5 cards so we can see the problem.", ["feedback"]],
-  [/what is sign.?speak|who.*sign.?speak|about sign.?speak|powered/, "Sign-Speak makes the AI behind EverySound's captions, sign reading (IRIS 5) and ASL avatar videos. Sound detection itself runs on your phone.", ["ssSite", "ssKey"]],
   [/button|what.*(do|does)|menu|icons?/, "🤟 Ask a question in ASL. 🚗 Car check. 🎓 Teach your own sounds. ⚙️ Settings. 📋 Summary of what happened. ❓ This guide. 💬 Send feedback. On cards: Show in ASL, ✏️ Name this sound, 🔇 Ignore.", []],
 ];
 const TOPIC_CHIPS = ["How do I start?", "Get a Sign-Speak key", "Too many cards", "It missed a sound", "TV takes over", "Teach my microwave", "Wrong name", "Vibration", "What do the buttons do?"];
