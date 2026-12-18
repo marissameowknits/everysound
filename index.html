@@ -607,15 +607,72 @@ function voicedFraction(x) {
   }
   return loud ? voiced / loud : 0;
 }
+// When the model's top guess is wrong (like "Speech"), find the best specific name:
+// 1) a taught sound, 2) the model's best non-voice guess, 3) a description of the sound itself.
+const VOICE = /speech|conversation|narration|monologue|babbl|chatter|human voice|male speech|female speech|child speech|whisper|singing|music|vocal/i;
+function specificName(ev) {
+  const fromMs = ev.startMs - 100, toMs = (ev.endMs || performance.now()) + 100;
+  const v = avgVec(fromMs, toMs) || {};
+  const taught = profiles.filter(p => p.vec);
+  if (taught.length) {
+    let best = null, bs = 0;
+    for (const pr of taught) { const c = cosine(v, pr.vec); if (c > bs) { bs = c; best = pr; } }
+    if (best && bs >= 0.75) { ev.taught = { name: best.name, sure: Math.round(bs * 100) }; return { name: best.name, icon: "🎓", why: "Matches your taught sound." }; }
+  }
+  const cand = Object.entries(v).filter(([k]) => !VOICE.test(k)).sort((a, b) => b[1] - a[1]);
+  if (cand.length && cand[0][1] >= 0.06) {
+    const info = friendlyFor(cand[0][0]);
+    const also = cand.slice(1, 3).filter(([, x]) => x >= 0.04).map(([k]) => k).join(", ");
+    return { name: info.key, icon: info.icon, why: `Best non-voice match: ${cand[0][0]}${also ? " (also " + also + ")" : ""}.` };
+  }
+  // Describe it from the sound itself: brightness (spectral centroid) and steadiness.
+  const x = sliceHist(ev.startSample, Math.min(totalSamples, ev.startSample + SR * 4));
+  const N = 1024; let cSum = 0, n = 0; const levels = [];
+  for (let p = 0; p + N <= x.length; p += N) {
+    const re = new Float32Array(N), im = new Float32Array(N);
+    for (let i = 0; i < N; i++) re[i] = x[p + i];
+    fft(re, im);
+    let num = 0, den = 0;
+    for (let k = 1; k < N / 2; k++) { const m = Math.hypot(re[k], im[k]); num += m * k * SR / N; den += m; }
+    if (den > 1e-3) { cSum += num / den; n++; levels.push(den); }
+  }
+  const centroid = n ? cSum / n : 0;
+  const mean = levels.reduce((a, b) => a + b, 0) / (levels.length || 1);
+  const choppy = levels.length > 2 && Math.sqrt(levels.reduce((a, b) => a + (b - mean) ** 2, 0) / levels.length) / mean > 0.5;
+  const why = `Sound is ${centroid > 2500 ? "bright and hissy" : centroid > 1200 ? "mid-pitched" : "low and dull"}${choppy ? " and choppy" : " and steady"}.`;
+  if (centroid > 2500) return { name: choppy ? "Papery rustling or flapping (like paper or fabric)" : "Hissing or air noise", icon: choppy ? "📄" : "💨", why };
+  if (centroid > 1200) return { name: choppy ? "Handling, rubbing or shuffling something" : "Steady mid-pitched noise (fan, water or motor)", icon: choppy ? "🖐️" : "〰️", why };
+  return { name: choppy ? "Thumping or bumping" : "Low rumble or hum", icon: choppy ? "📦" : "〰️", why };
+}
+
+// "Name this sound": the user labels any card, and the app learns it from that moment.
+function nameThisSound(ev) {
+  const box = document.createElement("div"); box.className = "actions";
+  box.innerHTML = '<input type="text" placeholder="What was it? e.g. Shaking a magazine" style="flex:1;min-width:0;padding:8px;border-radius:10px;border:1px solid var(--line);background:#0b1220;color:var(--text);font:16px system-ui"><button type="button">Save</button>';
+  box.style.display = "flex"; box.style.gap = "8px";
+  ev.el.append(box);
+  const input = box.querySelector("input"); input.focus();
+  box.querySelector("button").onclick = () => {
+    const name = input.value.trim(); if (!name) return;
+    const v = ev.vec || avgVec(ev.startMs - 100, (ev.endMs || performance.now()) + 100);
+    if (!v) { input.value = ""; input.placeholder = "Too long ago to learn. Teach it in 🎓 instead."; return; }
+    const keep = Object.entries(v).sort((a, b) => b[1] - a[1]).slice(0, 40);
+    profiles.push({ name, alert: false, vec: Object.fromEntries(keep), top: keep.slice(0, 2).map(([k]) => k).join(", ") });
+    store.set("profiles", profiles);
+    ev.name = name; ev.icon = "🎓"; ev.taught = { name, sure: 100 };
+    ev.el.querySelector(".name").textContent = name; ev.el.querySelector(".icon").textContent = "🎓";
+    box.replaceWith(Object.assign(document.createElement("div"), { className: "heard", textContent: `Learned. Next time this sound happens it will be called "${name}".` }));
+  };
+}
+
 function checkVoice(ev) {
   if (!ev.speech) return;
   const v = voicedFraction(sliceHist(ev.startSample, Math.min(totalSamples, ev.startSample + SR * 6)));
   if (v >= 0.2) return;
   ev.notSpeech = true; ev.speech = false;
-  const rustle = [...ev.heard.keys(), ...(ev.others || []).map(o => o[0])].some(l => /rustl|crumpl|crinkl|paper/i.test(l));
-  ev.name = rustle ? "Paper or plastic rustling" : "Handling or movement noise (not speech)";
-  ev.icon = rustle ? "📄" : "✋";
-  ev.check = `No voice pitch found (${Math.round(v * 100)}% voiced): not speech.`;
+  const named = specificName(ev);
+  ev.name = named.name; ev.icon = named.icon;
+  ev.check = `No voice pitch found (${Math.round(v * 100)}% voiced), so not speech. ${named.why}`;
   ev.el.querySelector(".name").textContent = ev.name;
   ev.el.querySelector(".icon").textContent = ev.icon;
   ev.el.classList.remove("speech");
@@ -625,6 +682,7 @@ function checkVoice(ev) {
 function closeEvent(ev) {
   active.delete(ev.name);
   ev.endMs = ev.lastSeen + HOP_MS;
+  ev.vec = avgVec(ev.startMs - 100, ev.endMs + 100);   // kept so the card can be named later
   if ([...ev.heard.keys()].some(l => TONAL.test(l))) matchTaught(ev);
   impactOrCough(ev);
   checkVoice(ev);
@@ -823,10 +881,12 @@ function buildCard(ev) {
     <div class="transcript" hidden></div>
     <div class="actions">
       <button data-a="asl">Show in ASL</button>
+      <button data-a="name">✏️ Name this sound</button>
       ${ev.speech ? '<button data-a="tx">Transcribe</button>' : ""}
     </div>`;
   li.querySelector(".name").textContent = ev.name;
   li.querySelector('[data-a="asl"]').onclick = () => showASL(ev);
+  li.querySelector('[data-a="name"]').onclick = function () { this.remove(); nameThisSound(ev); };
   const txBtn = li.querySelector('[data-a="tx"]'); if (txBtn) txBtn.onclick = () => transcribeEvent(ev);
   ev.el = li; li._ev = ev;
   logEl.prepend(li);
