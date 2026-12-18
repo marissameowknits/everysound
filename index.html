@@ -59,6 +59,11 @@
   .row { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
   .hint { color:var(--muted); font-size:14px; }
   #carBtn[aria-pressed=true] { background:var(--warn); }
+  #askVideo { width:100%; aspect-ratio:3/4; object-fit:cover; border-radius:12px; background:#000; transform:scaleX(-1); }
+  #askOut { margin-top:10px; }
+  #askOut .q { color:var(--muted); font-size:14px; }
+  #askOut .a { margin-top:6px; padding:10px; border-radius:10px; background:#0b1220; font-size:17px; white-space:pre-line; }
+  #askOut video { width:100%; margin-top:8px; border-radius:10px; }
   #carPanel { padding:0 16px 8px; }
   .carwarn { background:#422006; border:1px solid var(--warn); border-radius:12px; padding:8px 10px; font-size:13px; }
   .stepbox { background:var(--card); border-radius:14px; padding:12px 14px; margin-top:8px; }
@@ -79,6 +84,7 @@
 <div id="flash" aria-hidden="true"></div>
 <header>
   <h1>EverySound</h1>
+  <button id="askBtn" aria-label="Ask in ASL">🤟</button>
   <button id="carBtn" aria-label="Car check mode" aria-pressed="false">🚗</button>
   <button id="teachBtn" aria-label="My sounds">🎓</button>
   <button id="settingsBtn" aria-label="Settings">⚙️</button>
@@ -122,6 +128,20 @@
       <button value="cancel">Close</button>
       <button id="saveSettings" class="primary" value="default">Save</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="ask">
+  <form method="dialog">
+    <h2 style="margin-top:0">Ask in ASL</h2>
+    <p class="hint">Sign a question to the camera, like WHAT THAT?, SOMEONE KNOCK?, DOORBELL?, CAR REPORT, or LISTEN START.</p>
+    <video id="askVideo" playsinline muted autoplay></video>
+    <div class="row" style="justify-content:flex-start">
+      <button id="askRec" type="button" class="primary">Record (up to 6 s)</button>
+    </div>
+    <div id="askMsg" class="hint" role="status"></div>
+    <div id="askOut"></div>
+    <div class="row"><button id="askClose" type="button">Close</button></div>
   </form>
 </dialog>
 
@@ -679,7 +699,7 @@ function buildCard(ev) {
   li.querySelector(".name").textContent = ev.name;
   li.querySelector('[data-a="asl"]').onclick = () => showASL(ev);
   const txBtn = li.querySelector('[data-a="tx"]'); if (txBtn) txBtn.onclick = () => transcribeEvent(ev);
-  ev.el = li;
+  ev.el = li; li._ev = ev;
   logEl.prepend(li);
   updateCard(ev);
 }
@@ -807,6 +827,112 @@ async function transcribeEvent(ev) {
     }
   } catch (e) { box.textContent = "Transcription failed: " + e.message; }
 }
+
+// ---------- Ask in ASL (Sign-Speak IRIS 5 sign recognition) ----------
+let camStream = null, camRec = null;
+async function openAsk() {
+  $("askOut").innerHTML = ""; $("askMsg").textContent = "";
+  $("ask").showModal();
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    $("askVideo").srcObject = camStream;
+  } catch (e) { $("askMsg").textContent = "Camera didn't start: " + e.message; }
+}
+function closeAsk() {
+  if (camRec && camRec.state === "recording") camRec.stop();
+  camStream && camStream.getTracks().forEach(t => t.stop()); camStream = null;
+  $("ask").close();
+}
+function pickVideoMime() {
+  for (const m of ["video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"])
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+  return "";
+}
+async function askRecord() {
+  const btn = $("askRec"), msg = $("askMsg");
+  if (camRec && camRec.state === "recording") { camRec.stop(); return; }
+  if (!camStream) { msg.textContent = "No camera."; return; }
+  if (!cfg.apiKey) { msg.textContent = "Add your Sign-Speak key in ⚙️ Settings first."; return; }
+  const mimeType = pickVideoMime(), chunks = [];
+  camRec = new MediaRecorder(camStream, mimeType ? { mimeType, videoBitsPerSecond: 1_000_000 } : undefined);
+  camRec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const done = new Promise(r => camRec.onstop = r);
+  camRec.start();
+  btn.textContent = "Stop";
+  let left = 6; msg.textContent = `Signing… ${left}`;
+  const tick = setInterval(() => { left--; msg.textContent = `Signing… ${left}`; if (left <= 0 && camRec.state === "recording") camRec.stop(); }, 1000);
+  await done; clearInterval(tick); btn.textContent = "Record (up to 6 s)";
+  const blob = new Blob(chunks, { type: (camRec.mimeType || "video/webm").split(";")[0] });
+  msg.textContent = "Reading your signing with IRIS 5…";
+  try {
+    const job = await api("/sign/translations", {
+      method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({
+        model: "iris.5.glance",
+        input: { data: await blobToB64(blob), mime_type: blob.type },
+        hint: "Questions to a sound awareness app: what was that sound, did someone knock, doorbell, show the car report, repeat, start listening, stop listening, what happened.",
+      }),
+    });
+    const res = await pollJob("/sign/translations", job.id, st => msg.textContent = "Reading your signing… (" + st + ")");
+    const question = (res.text || (res.segments || []).map(x => x.text).join(" ")).trim();
+    msg.textContent = "";
+    showAnswer(question, answerQuestion(question));
+  } catch (e) { msg.textContent = "Sign translation failed: " + e.message; }
+}
+
+// Turns the English translation into an answer from the sound log.
+const ago = d => { const s = Math.round((Date.now() - d) / 1000); return s < 60 ? `${s} seconds ago` : `${Math.round(s / 60)} minutes ago`; };
+const allEvents = () => [...logEl.querySelectorAll(".ev")].map(li => li._ev).filter(Boolean);
+function answerQuestion(q) {
+  const t = (q || "").toLowerCase(), evs = allEvents();
+  if (!t) return "I couldn't read the signing. Try again with your hands in the frame.";
+  if (/\b(stop|pause|quiet)\b/.test(t)) { if (running) stop(); return "Stopped listening."; }
+  if (/\b(start|begin|turn on)\b|^listen/.test(t)) { if (!running) start(); return "Listening now."; }
+  if (/\b(car|mechanic|engine|report)\b/.test(t)) return carLog.length ? "Car check:\n" + reportText() : "There's no car check yet. Tap 🚗 to start one.";
+  const topics = [
+    [/doorbell|bell|ring/, /doorbell|phone ringing/i], [/knock|\bdoor\b/, /knock|door/i], [/dog|bark/, /dog/i],
+    [/baby|cry/, /baby|crying/i], [/alarm|smoke|fire|siren/, /alarm|siren/i], [/microwave|oven|dryer|washer|dishwasher|beep|timer/, /microwave|oven|dryer|washer|dishwasher|beep|chime|taught/i],
+    [/drop|fell|fall/, /dropped/i], [/talk|speak|said|say|voice|someone/, /speech/i], [/water|faucet|sink/, /water/i],
+  ];
+  for (const [ask, match] of topics) if (ask.test(t)) {
+    const hit = evs.find(e => match.test(e.name) || (e.taught && match.test("taught")));
+    if (!hit) return `No, I haven't noticed that since I started listening.`;
+    if (hit.speech) return `Someone talked ${ago(hit.wall)}.` + (hit.transcript ? `\nThey said: "${hit.transcript}"` : " I don't have the words yet.");
+    return `Yes: ${hit.name}, ${ago(hit.wall)}.` + (hit.transcript ? `\nThey said: "${hit.transcript}"` : "");
+  }
+  if (/\b(repeat|again|recent|happen|list|summary|last few)\b/.test(t)) {
+    if (!evs.length) return "No sounds yet.";
+    return "Recent sounds:\n" + evs.slice(0, 5).map(e => `${e.name}, ${ago(e.wall)}`).join("\n");
+  }
+  // default: "what was that?"
+  if (!evs.length) return "I haven't heard anything yet.";
+  const e = evs[0];
+  return `That was: ${e.name}, ${ago(e.wall)}.` + (e.transcript ? `\nThey said: "${e.transcript}"` : "") +
+    (e.check ? `\n${e.check}` : "");
+}
+function showAnswer(question, answer) {
+  const out = $("askOut"); out.innerHTML = "";
+  const q = document.createElement("div"); q.className = "q"; q.textContent = `You signed: "${question || "(nothing read)"}"`;
+  const a = document.createElement("div"); a.className = "a"; a.textContent = answer;
+  const b = document.createElement("button"); b.type = "button"; b.textContent = "Answer in ASL"; b.style.marginTop = "8px";
+  b.onclick = async () => {
+    b.disabled = true; b.textContent = "Making ASL video…";
+    try {
+      const job = await api("/sign/generations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ model: "slg.3.md", input: { text: answer.replace(/\n/g, ". ") }, avatar: cfg.avatar }) });
+      const done = await pollJob("/sign/generations", job.id, st => b.textContent = "ASL: " + st + "…");
+      const v = document.createElement("video");
+      Object.assign(v, { src: done.output.url, controls: true, autoplay: true, muted: true, playsInline: true });
+      out.append(v); b.textContent = "ASL ready";
+    } catch (e) { b.disabled = false; b.textContent = "Answer in ASL"; a.textContent += "\n(ASL video failed: " + e.message + ")"; }
+  };
+  out.append(q, a, b);
+}
+$("askBtn").onclick = openAsk;
+$("askRec").onclick = askRecord;
+$("askClose").onclick = closeAsk;
+$("ask").addEventListener("close", () => { camStream && camStream.getTracks().forEach(t => t.stop()); camStream = null; });
 
 async function showASL(ev) {
   const btn = ev.el.querySelector('[data-a="asl"]');

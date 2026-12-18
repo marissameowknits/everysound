@@ -7,6 +7,7 @@ A phone app for Deaf and hard-of-hearing people. EverySound listens to the room 
 | Feature | Endpoint |
 |---|---|
 | Speech in the room is captured as its own clip and transcribed, with each timed segment listed separately | `POST /v1/audio/transcriptions` (model `asr.1`, base64 input), polled with `GET /v1/audio/transcriptions/{id}` |
+| Signed questions from the front camera are translated to English with IRIS 5 | `POST /v1/sign/translations` (model `iris.5.glance`, base64 video, with a `hint`), polled with `GET /v1/sign/translations/{id}` |
 | Any card (a sound label or a transcript) can play as an ASL avatar video | `POST /v1/sign/generations` (model `slg.3.md`), polled with `GET /v1/sign/generations/{id}`, video from `output.url` |
 
 Sound detection runs on the phone with Google's YAMNet model (MediaPipe Tasks Audio, 521 sound classes), so no room audio leaves the phone except speech clips sent to Sign-Speak.
@@ -35,6 +36,7 @@ Local testing: `python3 -m http.server 8000`, then open `http://localhost:8000` 
 - "Happening now" chips for sounds still going on
 - Alert sounds (smoke alarm, siren, baby crying, glass breaking, car horn, beeping) trigger vibration (Android) and a red screen flash
 - Car check mode (🚗): eight guided steps (key on, start, idle, rev, turn the wheel, AC on, drive slowly, brake). Mechanical sounds such as squeal, grinding, ticking, knocking, hissing, whining, rattling and rumbling get a "Check soon / Worth checking / Normal" level, the step they happened in, and common causes. A report at the end lists every sound by step, can be copied for a mechanic, and can play as a Sign-Speak ASL video. It suggests possible causes only, not a diagnosis.
+- Ask in ASL (🤟): sign a question to the front camera ("What was that?", "Did someone knock?", "Car report"). The clip goes to Sign-Speak IRIS 5 (`POST /v1/sign/translations`, model `iris.5.glance`), and the app answers from its sound log in text, with an "Answer in ASL" avatar video.
 - Speech transcribed automatically through Sign-Speak, split into timed segments
 - "Show in ASL" on any card plays a Sign-Speak avatar video
 - Adjustable sensitivity and avatar choice
