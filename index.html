@@ -97,7 +97,7 @@
 </header>
 <button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">📲 Install EverySound as an app</button>
 <div id="status" role="status">Tap Start. Each sound shows up as its own card.</div>
-<div style="padding:0 16px;color:var(--muted);font-size:12px">Version 2026-12-18 14:15</div>
+<div style="padding:0 16px;color:var(--muted);font-size:12px">Version 2026-12-18 14:25</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
   <div class="stepbox">
@@ -131,6 +131,9 @@
     <input id="sens" type="range" min="0.15" max="0.6" step="0.05">
     <label><input id="autoSpeech" type="checkbox"> Transcribe speech automatically</label>
     <label><input id="vibrate" type="checkbox"> Vibrate and flash for alerts</label>
+    <label><input id="hideSpeech" type="checkbox"> Ignore speech and TV (focus on other sounds)</label>
+    <label>Ignored sounds</label>
+    <ul id="mutedList" class="hint" style="list-style:none;padding:0;margin:0"></ul>
     <div class="row">
       <button value="cancel">Close</button>
       <button id="saveSettings" class="primary" value="default">Save</button>
@@ -227,6 +230,8 @@ const cfg = {
   sens: store.get("sens", 0.3),
   autoSpeech: store.get("autoSpeech", true),
   vibrate: store.get("vibrate", true),
+  hideSpeech: store.get("hideSpeech", false),
+  muted: store.get("muted", []),
 };
 
 // ---------- sound categories: icon + priority ----------
@@ -473,7 +478,7 @@ function classify(win, now, forced = false) {
     vec[c.categoryName] = Math.max(vec[c.categoryName] || 0, c.score);
   vecs.push({ t: now, vec }); while (vecs.length && now - vecs[0].t > 15000) vecs.shift();
   for (const r of results) for (const c of (r.classifications[0]?.categories || [])) {
-    if (c.score < 0.1) continue;
+    if (c.score < 0.06) continue;
     const raw = c.categoryName;
     if (IGNORE.test(raw)) continue;
     const info = friendlyFor(raw);
@@ -501,13 +506,21 @@ function classify(win, now, forced = false) {
   // A label that shows up while another sound is already going (eating while the TV is on)
   // is a second sound: it gets its own card after 2 hits, and a lower bar, because the
   // ongoing sound partly drowns it out.
+  // Ignored sounds (speech/TV, or anything the user muted) get no card,
+  // and while they play the bar for other sounds is lowered, since they drown them out.
+  let mask = 0;
+  for (const [k, g] of [...groups]) if (isMuted(k)) { mask = Math.max(mask, g.score); groups.delete(k); }
+  for (const [k, ev] of [...active]) if (isMuted(k)) {
+    active.delete(k); ev.el.remove();
+    if (ev.recording) { ev.notSpeech = true; stopRecording(ev); }   // don't transcribe ignored speech
+  }
   const justStarted = [...active.values()].some(e => now - e.startMs < 1500);
   const ongoing = [...active.values()].some(e => now - e.startMs >= 3000);
-  const bar = ongoing ? thr * 0.7 : thr;
+  const bar = mask >= 0.3 ? thr * 0.55 : ongoing ? thr * 0.7 : thr;
   const fresh = [...groups.entries()].filter(([k, g]) => !active.has(k) && g.score >= bar)
     .sort((a, b) => b[1].score - a[1].score);
   fresh.forEach(([k, g], i) => {
-    const strongest = i === 0 && g.score >= thr && (forced || !justStarted);
+    const strongest = i === 0 && g.score >= (mask >= 0.3 ? bar : thr) && (forced || !justStarted);
     pend.set(k, (pend.get(k) || 0) + 1);
     const need = justStarted ? 3 : 2;
     if (strongest || pend.get(k) >= need) { pend.delete(k); openEvent(g, now, groups); }
@@ -535,7 +548,7 @@ function openEvent(g, now, groups) {
     .sort((a, b) => b[1].score - a[1].score).slice(0, 2)
     .map(([k, o]) => [k, o.score]);
   const ev = {
-    id: ++evCounter, name, icon: g.info.icon, peak: g.score, hits: 1, startMs: now, lastSeen: now,
+    id: ++evCounter, name, groupKey: name, icon: g.info.icon, peak: g.score, hits: 1, startMs: now, lastSeen: now,
     wall: new Date(), heard: new Map(g.raw), others, startSample: totalSamples - WINDOW,
     car: g.info.car || null, step: carMode ? carStep : null,
     speech: [...g.raw.keys()].some(isSpeech), alert: g.info.alert, el: null,
@@ -656,6 +669,20 @@ function specificName(ev) {
   if (centroid > 2500) return { name: choppy ? "Papery rustling or flapping (like paper or fabric)" : "Hissing or air noise", icon: choppy ? "📄" : "💨", why };
   if (centroid > 1200) return { name: choppy ? "Handling, rubbing or shuffling something" : "Steady mid-pitched noise (fan, water or motor)", icon: choppy ? "🖐️" : "〰️", why };
   return { name: choppy ? "Thumping or bumping" : "Low rumble or hum", icon: choppy ? "📦" : "〰️", why };
+}
+
+const SPEECH_TV = /^(speech|conversation|narration, monologue|male speech, man speaking|female speech, woman speaking|child speech, kid speaking|babbling|chatter|tv or radio|television|radio|crowd|hubbub, speech noise, speech babble)$/i;
+function isMuted(key) { return (cfg.hideSpeech && SPEECH_TV.test(key)) || cfg.muted.includes(key); }
+function renderMuted() {
+  const ul = $("mutedList"); ul.innerHTML = "";
+  if (!cfg.muted.length) { ul.textContent = "None. Tap 🔇 on a card to ignore that sound."; return; }
+  cfg.muted.forEach((k, i) => {
+    const li = document.createElement("li"); li.style.cssText = "display:flex;gap:8px;align-items:center;padding:4px 0";
+    const t = document.createElement("span"); t.style.flex = "1"; t.textContent = k;
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "Stop ignoring";
+    b.onclick = () => { cfg.muted.splice(i, 1); store.set("muted", cfg.muted); renderMuted(); };
+    li.append(t, b); ul.append(li);
+  });
 }
 
 // "Name this sound": the user labels any card, and the app learns it from that moment.
@@ -895,11 +922,17 @@ function buildCard(ev) {
     <div class="actions">
       <button data-a="asl">Show in ASL</button>
       <button data-a="name">✏️ Name this sound</button>
+      <button data-a="mute">🔇 Ignore</button>
       ${ev.speech ? '<button data-a="tx">Transcribe</button>' : ""}
     </div>`;
   li.querySelector(".name").textContent = ev.name;
   li.querySelector('[data-a="asl"]').onclick = () => showASL(ev);
   li.querySelector('[data-a="name"]').onclick = function () { this.remove(); nameThisSound(ev); };
+  li.querySelector('[data-a="mute"]').onclick = () => {
+    const key = ev.groupKey || ev.name;
+    if (!cfg.muted.includes(key)) { cfg.muted.push(key); store.set("muted", cfg.muted); }
+    li.remove(); setStatus(`Ignoring "${key}". Undo in ⚙️ Settings.`);
+  };
   const txBtn = li.querySelector('[data-a="tx"]'); if (txBtn) txBtn.onclick = () => transcribeEvent(ev);
   ev.el = li; li._ev = ev;
   logEl.prepend(li);
@@ -1225,6 +1258,7 @@ $("settingsBtn").onclick = () => {
   $("apiKey").value = cfg.apiKey; $("avatar").value = cfg.avatar;
   $("sens").value = cfg.sens; $("sensVal").textContent = cfg.sens;
   $("autoSpeech").checked = cfg.autoSpeech; $("vibrate").checked = cfg.vibrate;
+  $("hideSpeech").checked = cfg.hideSpeech; renderMuted();
   dlg.showModal();
 };
 $("sens").oninput = e => $("sensVal").textContent = e.target.value;
@@ -1234,6 +1268,7 @@ $("saveSettings").onclick = () => {
     alert("That is a secret key. Use a publishable key (s8k_pk_…) in a phone app.");
   cfg.avatar = $("avatar").value; cfg.sens = parseFloat($("sens").value);
   cfg.autoSpeech = $("autoSpeech").checked; cfg.vibrate = $("vibrate").checked;
+  cfg.hideSpeech = $("hideSpeech").checked;
   for (const k of Object.keys(cfg)) store.set(k, cfg[k]);
 };
 toggleBtn.onclick = () => running ? stop() : start();
