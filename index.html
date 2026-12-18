@@ -97,6 +97,7 @@
 </header>
 <button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">📲 Install EverySound as an app</button>
 <div id="status" role="status">Tap Start. Each sound shows up as its own card.</div>
+<div style="padding:0 16px;color:var(--muted);font-size:12px">Version 2026-12-18 12:20</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
   <div class="stepbox">
@@ -248,6 +249,7 @@ const FRIENDLY = [
   [/^(smash, crash|breaking|shatter|glass|crack)$/i, "Something broke", "💥", true],
   [/^(chink, clink|clang|coin \(dropping\))$/i, "Metal or glass clink (keys, coins, utensil)", "🔑", false],
   [/^keys jangling$/i, "Keys jangling", "🔑", false],
+  [/^(throbbing|heart sounds, heartbeat|heart murmur|thump|bass drum|boom)$/i, "Thumping or low pulsing (footsteps, bumping or bass)", "📦", false],
   [/^(scratch|scratching \(performance technique\)|scrape|rub|squish|sanding|filing \(rasp\))$/i, "Scratching or rubbing", "🖐️", false],
   [/^(dishes, pots, and pans|cutlery, silverware)$/i, "Dishes or utensils", "🍽️", false],
   [/^cough$/i, "Someone coughed", "😷", false],
