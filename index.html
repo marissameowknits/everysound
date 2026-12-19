@@ -138,7 +138,7 @@
   <button id="guideBtn" style="flex:1">Guide</button>
   <button id="feedbackBtn" style="flex:1">Feedback</button>
 </div>
-<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 23:15</div>
+<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 23:30</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
   <div class="stepbox">
@@ -268,8 +268,11 @@
     </select>
     <div id="sumBody" style="margin-top:10px"></div>
     <div id="sumASL"></div>
+    <div id="sumMsg" class="hint" role="status"></div>
     <div id="sumAcc" class="hint" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"></div>
     <div class="row">
+      <button id="sumShare" type="button">Share</button>
+      <button id="sumCsv" type="button">Save spreadsheet</button>
       <button id="sumSign" type="button">Show in ASL</button>
       <button value="cancel">Close</button>
     </div>
@@ -974,6 +977,7 @@ const HELP = [
   [/cry|crying|meow|pitch|hungry|pain/, "For a baby crying, the card describes how the cry sounds: intense and high with few pauses, on-and-off, or steady. For a cat, it describes the meow: short or long, rising or falling, and how many times. It describes the sound, not the reason, so always check on the baby. Teach your own baby's or cat's sounds with Name this sound.", []],
   [/loud|close|far|distance|another room|how near/, "Each card says how loud the sound was compared with the room's normal background: loud and likely close by, clear and likely in this room, or faint and maybe farther away. It's a rough guide, since a quiet sound nearby and a loud one far away can seem alike.", []],
   [/happening now|big panel|current sound|right now/, "Turn on the Happening now panel in Settings. It shows the current sound in big letters at the top, how long ago it started, and buttons to show it in ASL or name it.", ["settings"]],
+  [/save|share|export|spreadsheet|csv|log|send.*(mechanic|vet|landlord)|record of/, "Open Summary, pick a time range, then tap Share to send the summary as text, or Save spreadsheet for a file with every sound, time, loudness, your ratings and what was said. It opens in Google Sheets or Excel.", ["summary"]],
   [/button|what.*(do|does)|menu|icons?/, "Ask in ASL: sign a question. Car: car check. Teach: teach your own sounds. Settings: key, sensitivity and alerts. Summary: what happened. Guide: this help. Feedback: report a problem. On cards: Show in ASL, Name this sound, Ignore.", []],
 ];
 const TOPIC_CHIPS = ["How do I start?", "Get a Sign-Speak key", "Too many cards", "It missed a sound", "TV takes over", "Teach my microwave", "Wrong name", "Vibration", "What do the buttons do?"];
@@ -1319,9 +1323,51 @@ function openSummary(mins) {
     if (![...sel.options].some(o => o.value == mins)) sel.add(new Option(`Since you were away (${mins} min)`, mins), 0);
     sel.value = mins;
   }
-  renderSummary(); renderAccuracy(); $("summary").showModal();
+  $("sumMsg").textContent = ""; renderSummary(); renderAccuracy(); $("summary").showModal();
 }
 $("summaryBtn").onclick = () => openSummary();
+
+// ---------- Save or share the sound log ----------
+function logRows(sinceMs) {
+  return eventLog.filter(e => e.wall.getTime() >= sinceMs && !isMuted(e.groupKey || e.name)).map(e => ({
+    date: e.wall.toLocaleDateString(), time: e.wall.toLocaleTimeString(),
+    sound: e.name, seconds: e.endMs ? ((e.endMs - e.startMs) / 1000).toFixed(1) : "ongoing",
+    sure: Math.round(e.peak * 100), loud: e.loud || "", alert: important(e) ? "yes" : "",
+    rated: e.rated || "", said: e.transcript || "", notes: e.describe || e.check || "",
+    heard: [...e.heard.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([l, v]) => `${l} ${Math.round(v * 100)}%`).join("; "),
+  }));
+}
+function rangeLabel() { const o = $("sumRange").selectedOptions[0]; return o ? o.textContent : ""; }
+function toCsv(rows) {
+  const head = ["Date", "Time", "Sound", "Seconds", "Sure %", "Loudness", "Alert", "Your rating", "What was said", "Notes", "Heard as"];
+  const keys = ["date", "time", "sound", "seconds", "sure", "loud", "alert", "rated", "said", "notes", "heard"];
+  const esc = v => { v = String(v ?? ""); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  return [head.join(","), ...rows.map(r => keys.map(k => esc(r[k])).join(","))].join("\n");
+}
+$("sumCsv").onclick = async () => {
+  const rows = logRows(sinceFor(+$("sumRange").value)), msg = $("sumMsg");
+  if (!rows.length) { msg.textContent = "No sounds in this time to save."; return; }
+  const name = `EverySound log ${new Date().toISOString().slice(0, 10)}.csv`;
+  const file = new File(["\ufeff" + toCsv(rows)], name, { type: "text/csv" });   // BOM so Excel reads it right
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: "EverySound sound log" });
+      msg.textContent = "Shared the spreadsheet."; return;
+    }
+  } catch (e) { if (e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  msg.textContent = `Saved ${rows.length} sounds as "${name}". It opens in Google Sheets or Excel.`;
+};
+$("sumShare").onclick = async () => {
+  const sum = summarize(sinceFor(+$("sumRange").value)), msg = $("sumMsg");
+  const text = `EverySound: ${rangeLabel()}\n\n${sum.text}`;
+  try {
+    if (navigator.share) { await navigator.share({ title: "EverySound summary", text }); msg.textContent = "Shared."; return; }
+  } catch (e) { if (e.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(text); msg.textContent = "Copied. Paste it in a message or email."; }
+  catch { msg.textContent = "Sharing isn't available here."; }
+};
 $("sumRange").onchange = renderSummary;
 $("sumSign").onclick = async () => {
   const b = $("sumSign"), sum = summarize(sinceFor(+$("sumRange").value));
