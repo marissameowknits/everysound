@@ -51,7 +51,7 @@
   header > button:not(#toggle) { padding:8px 4px; min-width:42px; flex:1; font-size:15px; white-space:nowrap; }
   header h1 { flex-basis:100%; }
   header { gap:6px !important; } header h1 { font-size:19px !important; }
-  #toggle { order:10; flex-basis:100%; padding:12px; font-size:17px; }
+  #toggle { order:10; flex-basis:100%; padding:14px; font-size:18px; border-radius:16px; }
   button { font:inherit; border:0; border-radius:12px; padding:10px 14px; cursor:pointer;
     background:var(--card); color:var(--text); }
   button.primary { background:var(--accent); color:var(--onaccent); font-weight:700; }
@@ -69,8 +69,8 @@
   .ev.live { outline:2px dashed var(--line); }
   .ev .top { display:flex; align-items:center; gap:10px; }
   .ev .icon { display:none; }
-  .ev .name { font-weight:700; font-size:18px; flex:1; }
-  .ev .meta { color:var(--muted); font-size:13px; margin-top:2px; }
+  .ev .name { font-weight:700; font-size:20px; flex:1; }
+  .ev .meta { color:var(--muted); font-size:14px; margin-top:2px; }
   .bar { height:6px; background:var(--line); border-radius:4px; margin-top:6px; overflow:hidden; }
   .bar > i { display:block; height:100%; background:var(--accent); }
   .ev .heard { color:var(--muted); font-size:13px; margin-top:6px; }
@@ -88,7 +88,26 @@
     border:1px solid var(--line); background:var(--inset); color:var(--text); font:inherit; }
   input[type=range] { width:100%; }
   .row { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
+  [hidden] { display:none !important; }   /* hidden always wins over inline display styles */
   .hint { color:var(--muted); font-size:14px; }
+  #tabs { position:fixed; left:0; right:0; bottom:0; z-index:6; display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+    background:var(--bg); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+  #tabs button { min-height:60px; background:none; border-radius:0; font-weight:600; color:var(--muted); font-size:15px; }
+  #tabs button[aria-current=page] { color:var(--accent); }
+  .moreItem { display:block; width:100%; text-align:left; margin:8px 0; padding:14px 16px; border-radius:14px; background:var(--card); border:1px solid var(--line); }
+  .moreItem strong { display:block; font-size:18px; }
+  .moreItem span { display:block; font-size:14px; color:var(--muted); margin-top:2px; }
+  .sgroup { background:var(--inset); border-radius:14px; padding:4px 14px 12px; margin:10px 0; }
+  .sgroup h3 { margin:10px 0 0; font-size:13px; letter-spacing:.04em; color:var(--muted); text-transform:uppercase; }
+  details.sgroup > summary { padding:10px 0 2px; cursor:pointer; }
+  #keyBox > summary { padding:10px 0 0; cursor:pointer; }
+  .ev .mainacts { display:flex; gap:8px; margin-top:10px; }
+  .ev .mainacts button { flex:1; min-height:44px; background:var(--line); font-size:15px; }
+  .ev .detailsBtn { background:none; color:var(--accent); padding:6px 0; min-height:36px; font-size:14px; }
+  .ev.alert::before { content:"ALERT"; display:block; font-size:12px; font-weight:700; color:var(--alerttext); margin-bottom:2px; }
+  .ev.alert { background:var(--alertbg); }
+  .ev .ratemsg:empty { display:none; }
+  :root[data-theme=clear] #tabs button, :root[data-theme=clear] .ev .detailsBtn { border:0; }
   #carBtn[aria-pressed=true] { background:var(--warn); }
   #askVideo { width:100%; aspect-ratio:3/4; object-fit:cover; border-radius:12px; background:#000; transform:scaleX(-1); }
   #askOut { margin-top:10px; }
@@ -121,10 +140,10 @@
 </div>
 <header>
   <h1>EverySound</h1>
-  <button id="askBtn">Ask in ASL</button>
-  <button id="carBtn" aria-pressed="false">Car</button>
-  <button id="teachBtn">Teach</button>
-  <button id="settingsBtn">Settings</button>
+  <button id="askBtn" hidden>Ask in ASL</button>
+  <button id="carBtn" hidden aria-pressed="false">Car</button>
+  <button id="teachBtn" hidden>Teach</button>
+  <button id="settingsBtn" hidden>Settings</button>
   <button id="toggle" class="primary">Start listening</button>
 </header>
 <button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">Install EverySound as an app</button>
@@ -133,12 +152,11 @@
   <strong id="awayText"></strong>
   <div class="row" style="justify-content:flex-start;margin-top:8px"><button id="awaySee" class="primary">See summary</button><button id="awayDismiss">Dismiss</button></div>
 </div>
-<div style="display:flex;gap:8px;padding:8px 16px 0">
-  <button id="summaryBtn" style="flex:1">Summary</button>
-  <button id="guideBtn" style="flex:1">Guide</button>
-  <button id="feedbackBtn" style="flex:1">Feedback</button>
+<div hidden>
+  <button id="summaryBtn">Summary</button>
+  <button id="guideBtn">Guide</button>
+  <button id="feedbackBtn">Feedback</button>
 </div>
-<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 23:35</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
   <div class="stepbox">
@@ -167,51 +185,87 @@
   <li class="empty">No sounds yet.</li>
 </ul>
 
+<nav id="tabs" aria-label="Main">
+  <button id="tabSounds" aria-current="page">Sounds</button>
+  <button id="tabSummary">Summary</button>
+  <button id="tabTeach">Teach</button>
+  <button id="tabMore">More</button>
+</nav>
+
+<dialog id="more">
+  <form method="dialog">
+    <h2 style="margin-top:0">More</h2>
+    <button type="button" class="moreItem" data-go="askBtn"><strong>Ask in ASL</strong><span>Sign a question, like WHAT THAT?</span></button>
+    <button type="button" class="moreItem" data-go="carBtn"><strong>Car check</strong><span>Step-by-step car sounds and a report for a mechanic</span></button>
+    <button type="button" class="moreItem" data-go="guideBtn"><strong>Guide</strong><span>Help in text or ASL</span></button>
+    <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
+    <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
+    <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accent)">Sign-Speak</a></p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-18 23:55</p>
+    <div class="row"><button value="cancel">Close</button></div>
+  </form>
+</dialog>
+
 <dialog id="settings">
   <form method="dialog">
     <h2 style="margin-top:0">Settings</h2>
-    <label for="apiKey">Sign-Speak publishable key (s8k_pk_…)</label>
-    <input id="apiKey" type="password" autocomplete="off" placeholder="s8k_pk_...">
-    <div class="hint" style="margin-top:4px">No key yet? <a href="https://client.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accent)">Get one from Sign-Speak</a> (create a Publishable key).</div>
-    <label for="theme">Theme</label>
-    <select id="theme">
-      <option value="night">Night (dark blue)</option>
-      <option value="clear">Clear (white, high contrast, large text)</option>
-      <option value="now">Now (dark purple and amber)</option>
-    </select>
-    <label for="avatar">ASL avatar</label>
-    <select id="avatar">
-      <option value="v2_subj1">Theo (redesigned)</option>
-      <option value="v2_subj2">Signer 2</option>
-      <option value="v2_subj3">Signer 3</option>
-      <option value="MALE">Classic male</option>
-      <option value="FEMALE">Classic female</option>
-    </select>
-    <label for="aslBg">ASL video background</label>
-    <div style="display:flex;gap:8px;align-items:center">
-      <select id="aslBg" style="flex:1"><option value="original">Original</option><option value="solid">Solid color</option></select>
-      <input id="aslBgColor" type="color" value="#ffffff" aria-label="Background color" style="width:52px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--inset)">
-    </div>
-    <div class="hint" style="font-size:13px">Solid color works with Theo, Signer 2 and Signer 3.</div>
-    <label for="sens">Sensitivity: <strong id="sensVal" style="color:var(--text)"></strong></label>
-    <input id="sens" type="range" min="1" max="5" step="1">
-    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Least sensitive</span><span>Most sensitive</span></div>
-    <div id="sensHelp" class="hint" style="margin-top:4px"></div>
-    <label><input id="autoSpeech" type="checkbox"> Transcribe speech automatically</label>
-    <label><input id="vibrate" type="checkbox"> Vibrate (each sound has its own pattern) and flash for alerts</label>
-    <details style="margin-top:4px"><summary class="hint">Vibration patterns</summary><ul id="vibeList" class="hint" style="padding-left:18px;margin:6px 0"></ul></details>
-    <label><input id="nowOn" type="checkbox"> Show the big "Happening now" panel</label>
-    <label><input id="saverOn" type="checkbox"> Battery saver: black screen after 1 minute untouched, and skip quiet moments</label>
-    <div id="battInfo" class="hint" style="font-size:13px"></div>
-    <label><input id="hideSpeech" type="checkbox"> Ignore speech and TV (focus on other sounds)</label>
-    <label><input id="quietOn" type="checkbox"> Quiet hours: only show and buzz for alerts</label>
-    <div style="display:flex;gap:8px;align-items:center">
-      <label for="quietFrom" style="margin:0">From</label><input id="quietFrom" type="time" style="flex:1;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:16px var(--font)">
-      <label for="quietTo" style="margin:0">to</label><input id="quietTo" type="time" style="flex:1;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:16px var(--font)">
-    </div>
-    <div class="hint" style="font-size:13px">Alerts: alarms, sirens, baby crying, knocking, doorbell, something breaking, shouting, and taught sounds set to alert. Everything else still goes into the Summary.</div>
-    <label>Ignored sounds</label>
-    <ul id="mutedList" class="hint" style="list-style:none;padding:0;margin:0"></ul>
+    <section class="sgroup">
+      <h3>Basics</h3>
+      <details id="keyBox">
+        <summary>Sign-Speak key: <span id="keyState"></span></summary>
+        <label for="apiKey">Publishable key (s8k_pk_…)</label>
+        <input id="apiKey" type="password" autocomplete="off" placeholder="s8k_pk_...">
+        <div class="hint" style="margin-top:4px">No key yet? <a href="https://client.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accent)">Get one from Sign-Speak</a> (create a Publishable key).</div>
+      </details>
+      <label for="theme">Look</label>
+      <select id="theme">
+        <option value="night">Night (dark blue)</option>
+        <option value="clear">Clear (white, high contrast, large text)</option>
+        <option value="now">Now (dark purple and amber)</option>
+      </select>
+      <label for="avatar">ASL signer</label>
+      <select id="avatar">
+        <option value="v2_subj1">Theo (redesigned)</option>
+        <option value="v2_subj2">Signer 2</option>
+        <option value="v2_subj3">Signer 3</option>
+        <option value="MALE">Classic male</option>
+        <option value="FEMALE">Classic female</option>
+      </select>
+    </section>
+    <section class="sgroup">
+      <h3>Alerts</h3>
+      <label><input id="vibrate" type="checkbox"> Vibrate and flash</label>
+      <details><summary class="hint">Vibration patterns</summary><ul id="vibeList" class="hint" style="padding-left:18px;margin:6px 0"></ul></details>
+      <label><input id="quietOn" type="checkbox"> Quiet hours: only alerts</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <label for="quietFrom" style="margin:0">From</label><input id="quietFrom" type="time" style="flex:1;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:16px var(--font)">
+        <label for="quietTo" style="margin:0">to</label><input id="quietTo" type="time" style="flex:1;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:16px var(--font)">
+      </div>
+      <div class="hint" style="font-size:13px">Alerts: alarms, sirens, baby crying, knocking, doorbell, something breaking, shouting, and taught sounds set to alert. Everything else still goes into the Summary.</div>
+    </section>
+    <section class="sgroup">
+      <h3>Listening</h3>
+      <label for="sens">Sensitivity: <strong id="sensVal" style="color:var(--text)"></strong></label>
+      <input id="sens" type="range" min="1" max="5" step="1">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Least sensitive</span><span>Most sensitive</span></div>
+      <div id="sensHelp" class="hint" style="margin-top:4px"></div>
+      <label><input id="hideSpeech" type="checkbox"> Ignore speech and TV</label>
+      <label><input id="saverOn" type="checkbox"> Battery saver</label>
+      <div id="battInfo" class="hint" style="font-size:13px"></div>
+    </section>
+    <details class="sgroup">
+      <summary><strong>Advanced</strong> <span class="hint">Captions, panel, ASL background, ignored sounds</span></summary>
+      <label><input id="autoSpeech" type="checkbox"> Caption speech automatically</label>
+      <label><input id="nowOn" type="checkbox"> Show the big "Happening now" panel</label>
+      <label for="aslBg">ASL video background</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <select id="aslBg" style="flex:1"><option value="original">Original</option><option value="solid">Solid color</option></select>
+        <input id="aslBgColor" type="color" value="#ffffff" aria-label="Background color" style="width:52px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--inset)">
+      </div>
+      <div class="hint" style="font-size:13px">Solid color works with Theo, Signer 2 and Signer 3.</div>
+      <label>Ignored sounds</label>
+      <ul id="mutedList" class="hint" style="list-style:none;padding:0;margin:0"></ul>
+    </details>
     <div class="row">
       <button value="cancel">Close</button>
       <button id="saveSettings" class="primary" value="default">Save</button>
@@ -1262,7 +1316,7 @@ function rateEvent(ev, ok) {
   r[ok ? "right" : "wrong"]++; ev.rated = ok ? "right" : "wrong"; ev.ratedKey = key;
   store.set("ratings", ratings);
   const row = ev.el.querySelector(".rate");
-  row.querySelector(".hint").textContent = ok ? "Marked right. Thanks!" : "Marked wrong. What was it?";
+  row.querySelector(".ratemsg").textContent = ok ? "Marked right. Thanks!" : "Marked wrong. What was it?";
   row.querySelector('[data-a="right"]').style.outline = ok ? "2px solid var(--ok)" : "";
   row.querySelector('[data-a="wrong"]').style.outline = ok ? "" : "2px solid var(--alert)";
   if (!ok && !ev.el.querySelector('input[type="text"]')) { const nb = ev.el.querySelector('[data-a="name"]'); if (nb) nb.remove(); nameThisSound(ev); }
@@ -1663,19 +1717,24 @@ function buildCard(ev) {
       <span class="name"></span>
     </div>
     <div class="meta"></div>
-    <div class="heard"></div>
-    <div class="bar"><i></i></div>
     <div class="transcript" hidden></div>
-    <div class="actions">
-      <button data-a="asl">Show in ASL</button>
-      <button data-a="name">Name this sound</button>
-      <button data-a="mute">Ignore</button>
-      ${ev.speech ? '<button data-a="tx">Transcribe</button>' : ""}
+    <div class="rate">
+      <div class="mainacts">
+        <button data-a="asl">ASL</button>
+        <button data-a="right">Right</button>
+        <button data-a="wrong">Wrong</button>
+      </div>
+      <div class="hint ratemsg" style="font-size:13px;margin-top:6px"></div>
     </div>
-    <div class="rate" style="display:flex;align-items:center;gap:8px;margin-top:8px">
-      <span class="hint" style="font-size:13px">Was this right?</span>
-      <button data-a="right" style="padding:6px 14px;font-size:14px;min-height:36px;background:var(--line)">Right</button>
-      <button data-a="wrong" style="padding:6px 14px;font-size:14px;min-height:36px;background:var(--line)">Wrong</button>
+    <button class="detailsBtn" data-a="details" aria-expanded="false">Details</button>
+    <div class="details" hidden>
+      <div class="heard"></div>
+      <div class="bar"><i></i></div>
+      <div class="actions">
+        <button data-a="name">Name this sound</button>
+        <button data-a="mute">Ignore</button>
+        ${ev.speech ? '<button data-a="tx">Transcribe</button>' : ""}
+      </div>
     </div>`;
   li.querySelector(".name").textContent = ev.name;
   li.querySelector('[data-a="asl"]').onclick = () => showASL(ev);
@@ -1686,6 +1745,10 @@ function buildCard(ev) {
     li.remove(); setStatus(`Ignoring "${key}". Undo in Settings.`);
   };
   const txBtn = li.querySelector('[data-a="tx"]'); if (txBtn) txBtn.onclick = () => transcribeEvent(ev);
+  li.querySelector('[data-a="details"]').onclick = function () {
+    const d = li.querySelector(".details"); d.hidden = !d.hidden;
+    this.textContent = d.hidden ? "Details" : "Hide details"; this.setAttribute("aria-expanded", !d.hidden);
+  };
   li.querySelector('[data-a="right"]').onclick = () => rateEvent(ev, true);
   li.querySelector('[data-a="wrong"]').onclick = () => rateEvent(ev, false);
   ev.el = li; li._ev = ev;
@@ -1695,9 +1758,11 @@ function buildCard(ev) {
 
 function updateCard(ev) {
   if (!ev.el) return;
+  const ms = (ev.endMs || performance.now()) - ev.startMs;
+  const dur = !ev.endMs ? "now" : ms < 1000 ? "quick" : `${Math.round(ms / 1000)} s`;
+  const loudShort = { "Loud, likely close by": "loud, close by", "Clear, likely in this room": "in this room", "Faint, maybe farther away or another room": "faint, far away" }[ev.loud] || "";
   ev.el.querySelector(".meta").textContent =
-    `#${ev.id} · ${fmtTime(ev.wall)} · ${ev.endMs ? "lasted " : "ongoing, "}${durText(ev)} · peak ${Math.round(ev.peak * 100)}%` +
-    (ev.loud ? ` · ${ev.loud}` : "");
+    `${ev.wall.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${dur}${loudShort ? " · " + loudShort : ""}`;
   ev.el.querySelector(".bar > i").style.width = Math.round(ev.peak * 100) + "%";
   const heard = [...ev.heard.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
     .map(([l, s]) => `${l} ${Math.round(s * 100)}%`).join(", ");
@@ -1709,15 +1774,15 @@ function updateCard(ev) {
     const lvl = { urgent: "Check soon", check: "Worth checking", info: "Normal" }[ev.car.level];
     const b = document.createElement("span"); b.className = "lvl-" + ev.car.level; b.textContent = lvl + ": ";
     m.append(b, `During "${CAR_STEPS[ev.step][0]}". Could mean: ${ev.car.means}`);
-    ev.el.querySelector(".bar").after(m);
+    ev.el.querySelector(".rate").before(m);
     carLog.push({ title: ev.name, level: ev.car.level, means: ev.car.means, step: ev.step });
   }
   const learned = (ev.check ? ev.check + (ev.relabeledFrom ? ` (model first said ${ev.relabeledFrom})` : "") + " · " : "") +
     (ev.taught ? `Matches your taught sound (${ev.taught.sure}% close) · ` : "");
-  ev.el.querySelector(".heard").textContent = learned + quick + "Heard as: " + heard + maybe;
+  ev.el.querySelector(".heard").textContent = `#${ev.id} · ${Math.round(ev.peak * 100)}% sure${ev.loud ? " · " + ev.loud : ""} · ` + learned + quick + "Heard as: " + heard + maybe;
   if (ev.describe) {
     let d = ev.el.querySelector(".describe");
-    if (!d) { d = document.createElement("div"); d.className = "describe"; d.style.cssText = "margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--inset);font-size:15px"; ev.el.querySelector(".bar").after(d); }
+    if (!d) { d = document.createElement("div"); d.className = "describe"; d.style.cssText = "margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--inset);font-size:15px"; ev.el.querySelector(".rate").before(d); }
     d.textContent = ev.describe;
   }
 }
@@ -1963,7 +2028,7 @@ async function showASL(ev) {
     ev.el.append(v);
     btn.textContent = "ASL ready";
   } catch (e) {
-    btn.disabled = false; btn.textContent = "Show in ASL";
+    btn.disabled = false; btn.textContent = "ASL";
     setStatus("ASL video failed: " + e.message);
   }
 }
@@ -2038,7 +2103,21 @@ applyTheme(cfg.theme);
 setTimeout(renderNow, 0);
 $("theme").onchange = e => applyTheme(e.target.value);   // live preview while choosing
 dlg.addEventListener("close", () => applyTheme(cfg.theme));   // Close without Save puts the old theme back
+// Tab bar and More sheet
+function setTab(id) { for (const b of document.querySelectorAll("#tabs button")) b.removeAttribute("aria-current"); $(id).setAttribute("aria-current", "page"); }
+$("tabSounds").onclick = () => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); setTab("tabSounds"); scrollTo({ top: 0, behavior: "smooth" }); };
+$("tabSummary").onclick = () => { setTab("tabSummary"); openSummary(); };
+$("tabTeach").onclick = () => { setTab("tabTeach"); $("teachBtn").click(); };
+$("tabMore").onclick = () => { setTab("tabMore"); $("more").showModal(); };
+for (const d of ["summary", "teach", "more"]) $(d).addEventListener("close", () => setTab("tabSounds"));
+for (const b of document.querySelectorAll(".moreItem")) b.onclick = () => { $("more").close(); $(b.dataset.go).click(); };
+function showKeyState() {
+  $("keyState").textContent = cfg.apiKey ? "Connected" : "Not added yet";
+  $("keyState").style.color = cfg.apiKey ? "var(--ok)" : "var(--warn)";
+  $("keyBox").open = !cfg.apiKey;
+}
 $("settingsBtn").onclick = () => {
+  showKeyState();
   $("theme").value = cfg.theme; $("nowOn").checked = cfg.nowOn; $("saverOn").checked = cfg.saverOn; $("battInfo").textContent = battText();
   $("quietOn").checked = cfg.quietOn; $("quietFrom").value = cfg.quietFrom; $("quietTo").value = cfg.quietTo;
   $("apiKey").value = cfg.apiKey; $("avatar").value = cfg.avatar;
