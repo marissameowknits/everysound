@@ -132,7 +132,7 @@
   <button id="guideBtn" style="flex:1">Guide</button>
   <button id="feedbackBtn" style="flex:1">Feedback</button>
 </div>
-<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 21:45</div>
+<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 21:55</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
   <div class="stepbox">
@@ -235,6 +235,7 @@
     </select>
     <div id="sumBody" style="margin-top:10px"></div>
     <div id="sumASL"></div>
+    <div id="sumAcc" class="hint" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"></div>
     <div class="row">
       <button id="sumSign" type="button">Show in ASL</button>
       <button value="cancel">Close</button>
@@ -891,6 +892,7 @@ const HELP = [
   [/update|version|old|new version/, "The version is shown under the Summary button. To update, close EverySound completely and reopen it. GitHub can take up to 10 minutes to show a new version.", []],
   [/delete|remove|forget|clear/, "Delete a taught sound with the Teach button. Undo an ignored sound in Settings. Sound cards clear when you close the app.", ["teach", "settings"]],
   [/feedback|bug|glitch|report|suggest|idea|broken|crash/, "Tap Feedback, pick a type, and describe what happened. It includes your last 5 cards so we can see the problem.", ["feedback"]],
+  [/right|wrong button|rating|rate|accura|how good|score/, "Tap Right or Wrong on each card. EverySound keeps score, and Summary shows how often it's right, overall and for each sound. Wrong also lets you name what it really was, so the app learns.", ["summary"]],
   [/button|what.*(do|does)|menu|icons?/, "Ask in ASL: sign a question. Car: car check. Teach: teach your own sounds. Settings: key, sensitivity and alerts. Summary: what happened. Guide: this help. Feedback: report a problem. On cards: Show in ASL, Name this sound, Ignore.", []],
 ];
 const TOPIC_CHIPS = ["How do I start?", "Get a Sign-Speak key", "Too many cards", "It missed a sound", "TV takes over", "Teach my microwave", "Wrong name", "Vibration", "What do the buttons do?"];
@@ -1019,6 +1021,44 @@ $("tourSkip").onclick = () => { $("tour").close(); store.set("toured", true); };
 $("guideTour").onclick = () => { closeGuideAll(); startTour(); };
 if (!store.get("toured", false)) setTimeout(startTour, 400);
 
+// ---------- Right / Wrong ratings: real accuracy numbers ----------
+// Stored per sound name: { right, wrong }. A "Wrong" opens Name this sound so the app learns.
+let ratings = store.get("ratings", {});
+function rateEvent(ev, ok) {
+  const key = ev.relabeledFrom ? ev.name : (ev.groupKey || ev.name);
+  if (ev.rated) {   // changing your mind undoes the earlier rating
+    const r0 = ratings[ev.ratedKey]; if (r0) r0[ev.rated] = Math.max(0, r0[ev.rated] - 1);
+  }
+  const r = ratings[key] || (ratings[key] = { right: 0, wrong: 0 });
+  r[ok ? "right" : "wrong"]++; ev.rated = ok ? "right" : "wrong"; ev.ratedKey = key;
+  store.set("ratings", ratings);
+  const row = ev.el.querySelector(".rate");
+  row.querySelector(".hint").textContent = ok ? "Marked right. Thanks!" : "Marked wrong. What was it?";
+  row.querySelector('[data-a="right"]').style.outline = ok ? "2px solid var(--ok)" : "";
+  row.querySelector('[data-a="wrong"]').style.outline = ok ? "" : "2px solid var(--alert)";
+  if (!ok && !ev.el.querySelector('input[type="text"]')) { const nb = ev.el.querySelector('[data-a="name"]'); if (nb) nb.remove(); nameThisSound(ev); }
+}
+function accuracyLines() {
+  const rows = Object.entries(ratings).map(([k, r]) => [k, r.right, r.right + r.wrong]).filter(([, , n]) => n > 0)
+    .sort((a, b) => b[2] - a[2]);
+  if (!rows.length) return null;
+  const right = rows.reduce((a, r) => a + r[1], 0), total = rows.reduce((a, r) => a + r[2], 0);
+  return { overall: `${right} of ${total} right (${Math.round(100 * right / total)}%)`,
+           each: rows.map(([k, r, n]) => `${k}: ${r} of ${n} right`) };
+}
+function renderAccuracy() {
+  const box = $("sumAcc"); box.innerHTML = "";
+  const a = accuracyLines();
+  if (!a) { box.textContent = "No ratings yet. Tap Right or Wrong on sound cards to track how accurate EverySound is."; return; }
+  const h = document.createElement("strong"); h.textContent = "Your ratings: " + a.overall;
+  const det = document.createElement("details"); const sm = document.createElement("summary"); sm.textContent = "By sound";
+  const ul = document.createElement("ul"); ul.style.cssText = "margin:6px 0;padding-left:18px";
+  for (const l of a.each) { const li = document.createElement("li"); li.textContent = l; ul.append(li); }
+  const reset = document.createElement("button"); reset.type = "button"; reset.textContent = "Reset ratings"; reset.style.cssText = "margin-top:6px;font-size:14px;padding:6px 12px;min-height:36px";
+  reset.onclick = () => { ratings = {}; store.set("ratings", ratings); renderAccuracy(); };
+  det.append(sm, ul, reset); box.append(h, det);
+}
+
 // ---------- summary: what happened while you weren't looking ----------
 const eventLog = [];
 let lastTouch = Date.now(), listenStart = null;
@@ -1054,7 +1094,7 @@ function openSummary(mins) {
     if (![...sel.options].some(o => o.value == mins)) sel.add(new Option(`Since you were away (${mins} min)`, mins), 0);
     sel.value = mins;
   }
-  renderSummary(); $("summary").showModal();
+  renderSummary(); renderAccuracy(); $("summary").showModal();
 }
 $("summaryBtn").onclick = () => openSummary();
 $("sumRange").onchange = renderSummary;
@@ -1097,6 +1137,7 @@ function feedbackText() {
     lines.push("");
   }
   const ver = document.body.textContent.match(/Version [\d-]+ [\d:]+/)?.[0] || "";
+  const acc = accuracyLines(); if (acc) lines.push(`Ratings: ${acc.overall}`, ...acc.each.slice(0, 8).map(l => `- ${l}`), "");
   lines.push(`App: ${ver}`, `Device: ${navigator.userAgent}`, `Sensitivity: ${cfg.sens}`);
   return lines.join("\n");
 }
@@ -1351,6 +1392,11 @@ function buildCard(ev) {
       <button data-a="name">Name this sound</button>
       <button data-a="mute">Ignore</button>
       ${ev.speech ? '<button data-a="tx">Transcribe</button>' : ""}
+    </div>
+    <div class="rate" style="display:flex;align-items:center;gap:8px;margin-top:8px">
+      <span class="hint" style="font-size:13px">Was this right?</span>
+      <button data-a="right" style="padding:6px 14px;font-size:14px;min-height:36px;background:var(--line)">Right</button>
+      <button data-a="wrong" style="padding:6px 14px;font-size:14px;min-height:36px;background:var(--line)">Wrong</button>
     </div>`;
   li.querySelector(".name").textContent = ev.name;
   li.querySelector('[data-a="asl"]').onclick = () => showASL(ev);
@@ -1361,6 +1407,8 @@ function buildCard(ev) {
     li.remove(); setStatus(`Ignoring "${key}". Undo in Settings.`);
   };
   const txBtn = li.querySelector('[data-a="tx"]'); if (txBtn) txBtn.onclick = () => transcribeEvent(ev);
+  li.querySelector('[data-a="right"]').onclick = () => rateEvent(ev, true);
+  li.querySelector('[data-a="wrong"]').onclick = () => rateEvent(ev, false);
   ev.el = li; li._ev = ev;
   logEl.prepend(li);
   updateCard(ev);
