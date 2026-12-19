@@ -235,7 +235,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 01:35</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 01:50</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -1299,7 +1299,7 @@ function soundShape(x) {
   return { median, pause, bursts: bursts.length, longestMs: (longest.e - longest.s + 1) * 20 + 20, contour };
 }
 function describeCryOrMeow(ev) {
-  const baby = /baby crying|someone crying/i.test(ev.name), cat = /cat sound/i.test(ev.name) || [...ev.heard.keys()].some(l => /meow|caterwaul/i.test(l));
+  const baby = /baby crying|someone crying|someone whimpering/i.test(ev.name), cat = /cat meowing|cat yowling/i.test(ev.name);
   if (!baby && !cat) return;
   const sh = soundShape(sliceHist(ev.startSample, Math.min(totalSamples, ev.startSample + SR * 8)));
   if (!sh || !sh.median) return;
@@ -1388,7 +1388,7 @@ function isQuiet(d = new Date()) {
   const now = d.getHours() * 60 + d.getMinutes(), a = mins(cfg.quietFrom), b = mins(cfg.quietTo);
   return a <= b ? now >= a && now < b : now >= a || now < b;   // handles overnight, like 10 PM to 7 AM
 }
-const IMPORTANT = /alarm|siren|smoke|fire|baby|knock|doorbell|broke|shout|scream|horn/i;
+const IMPORTANT = /alarm|siren|smoke|fire|baby|knock|doorbell|broke|break|crash|shout|yell|scream|horn/i;
 const important = ev => ev.alert || IMPORTANT.test(ev.name);
 const t12 = hm => { const m = mins(hm); return new Date(2000, 0, 1, Math.floor(m / 60), m % 60).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
 function quietStatus() {
@@ -1604,7 +1604,7 @@ function checkVoice(ev) {
 }
 
 function closeEvent(ev) {
-  active.delete(ev.name);
+  active.delete(ev.groupKey || ev.name);
   setTimeout(() => buzz(ev), 0);   // after relabeling (taught sound, drop check), give its own feel
   ev.endMs = ev.lastSeen + HOP_MS;
   ev.vec = avgVec(ev.startMs - 100, ev.endMs + 100);   // kept so the card can be named later
@@ -1621,6 +1621,7 @@ function closeEvent(ev) {
     ev.loudDb = Math.round(db);
     ev.loud = db >= 30 ? "Loud, likely close by" : db >= 18 ? "Clear, likely in this room" : "Faint, maybe farther away or another room";
   }
+  specificTitle(ev);
   // A weak guess is shown as a guess, not a fact.
   if (ev.peak < 0.4 && !ev.taught && !ev.check && !ev.relabeledFrom && !ev.speech) {
     ev.unsure = true;
@@ -1950,8 +1951,46 @@ function buildCard(ev) {
   updateCard(ev);
 }
 
+// Each card is one sound, but its title names the SPECIFIC sound heard most within its group
+// (Dog growling, not just Dog barking). Drop/cough and car-check names are left alone, since checks depend on them.
+const SPECIFIC = {
+  "purr": "Cat purring", "meow": "Cat meowing", "hiss": "Cat hissing", "caterwaul": "Cat yowling",
+  "bark": "Dog barking", "bow-wow": "Dog barking", "yip": "Dog yipping", "growling": "Dog growling", "whimper (dog)": "Dog whimpering", "howl": "Dog howling",
+  "shatter": "Glass breaking", "glass": "Glass breaking", "smash, crash": "Crash", "breaking": "Something breaking", "crack": "Cracking",
+  "chink, clink": "Clinking (glass or metal)", "clang": "Metal clanging", "coin (dropping)": "Coins dropping",
+  "dishes, pots, and pans": "Dishes or pots clanking", "cutlery, silverware": "Silverware clinking",
+  "chewing, mastication": "Someone chewing", "biting": "Someone biting", "crunch": "Crunching", "gulp": "Someone gulping", "slurp": "Someone slurping", "gargling": "Someone gargling",
+  "sniff": "Someone sniffing", "snort": "Someone snorting", "burping, eructation": "Someone burped", "hiccup": "Someone hiccuped",
+  "gasp": "Someone gasped", "sigh": "Someone sighed", "groan": "Someone groaning", "grunt": "Someone grunting",
+  "giggle": "Someone giggling", "belly laugh": "Someone laughing loudly", "chuckle, chortle": "Someone chuckling", "baby laughter": "Baby laughing", "laughter": "Someone laughing",
+  "whimper": "Someone whimpering", "crying, sobbing": "Someone crying",
+  "yell": "Someone yelling", "screaming": "Someone screaming", "children shouting": "Children shouting", "shout": "Someone shouting",
+  "clapping": "Clapping", "applause": "Applause", "finger snapping": "Finger snapping", "slap, smack": "Slap",
+  "sliding door": "Sliding door", "cupboard open or close": "Cupboard opened or closed", "drawer open or close": "Drawer opened or closed",
+  "run": "Someone running", "shuffle": "Feet shuffling",
+  "rustle": "Rustling", "crumpling, crinkling": "Crumpling or crinkling", "paper rustling": "Paper rustling",
+  "typewriter": "Typewriter", "computer keyboard": "Keyboard typing",
+  "water tap, faucet": "Faucet running", "sink (filling or washing)": "Sink running", "bathtub (filling or washing)": "Bathtub filling",
+  "pour": "Pouring", "splash, splatter": "Splashing", "drip": "Dripping", "fill (with liquid)": "Filling with liquid", "trickle, dribble": "Trickling",
+  "food processor": "Food processor", "sizzle": "Sizzling", "electric toothbrush": "Electric toothbrush",
+  "telephone bell ringing": "Phone ringing", "ringtone": "Phone ringtone",
+  "smoke detector, smoke alarm": "Smoke alarm", "fire alarm": "Fire alarm",
+  "ding": "Ding", "chime": "Chime", "beep, bleep": "Beeping",
+  "car alarm": "Car alarm", "police car (siren)": "Police siren", "ambulance (siren)": "Ambulance siren", "fire engine, fire truck (siren)": "Fire truck siren",
+  "air horn, truck horn": "Truck horn",
+  "scratch": "Scratching", "scrape": "Scraping", "rub": "Rubbing", "squish": "Squishing", "sanding": "Sanding", "filing (rasp)": "Filing",
+  "television": "TV", "radio": "Radio", "bass drum": "Bass drum",
+};
+const KEEP_GROUP = /^(Something dropped or fell|Someone coughed|Speech)$/;
+function specificTitle(ev) {
+  if (ev.unsure || ev.taught || ev.relabeledFrom || ev.car || ev.notSpeech || KEEP_GROUP.test(ev.groupKey || "")) return;
+  let best = null, bs = 0;
+  for (const [l, v] of ev.heard) { const n = SPECIFIC[l.toLowerCase()]; if (n && v > bs) { bs = v; best = n; } }
+  if (best && ev.name !== best) { ev.name = best; ev.el.querySelector(".name").textContent = best; }   // tracking stays under the group name
+}
 function updateCard(ev) {
   if (!ev.el) return;
+  specificTitle(ev);
   const ms = (ev.endMs || performance.now()) - ev.startMs;
   const dur = !ev.endMs ? "now" : ms < 1000 ? "quick" : `${Math.round(ms / 1000)} s`;
   const loudShort = { "Loud, likely close by": "loud, close by", "Clear, likely in this room": "in this room", "Faint, maybe farther away or another room": "faint, far away" }[ev.loud] || "";
@@ -1999,13 +2038,13 @@ function renderNow() {
 const VIBES = [
   [/smoke|fire|alarm|siren|car alarm/i, "Alarm or siren", "Long × 3", [800, 200, 800, 200, 800]],
   [/baby/i, "Baby crying", "Triple pulse × 2", [150, 80, 150, 80, 150, 400, 150, 80, 150, 80, 150]],
-  [/broke|glass|shatter/i, "Something broke", "One long buzz", [1200]],
+  [/broke|break|glass|shatter|crash/i, "Something broke", "One long buzz", [1200]],
   [/doorbell/i, "Doorbell", "Short-short", [200, 150, 200]],
   [/knock|door/i, "Knock or door", "Short-short-short", [120, 100, 120, 100, 120]],
   [/phone ringing|ringtone|telephone/i, "Phone ringing", "Long-short-long", [500, 150, 150, 150, 500]],
-  [/shout|scream/i, "Shouting", "Fast buzz × 5", [80, 60, 80, 60, 80, 60, 80, 60, 80]],
+  [/shout|yell|scream/i, "Shouting", "Fast buzz × 5", [80, 60, 80, 60, 80, 60, 80, 60, 80]],
   [/dropped|fell/i, "Something dropped", "One short tap", [150]],
-  [/dog/i, "Dog barking", "Two taps", [100, 200, 100]],
+  [/dog/i, "Dog", "Two taps", [100, 200, 100]],
   [/kettle|microwave|oven|dryer|washer|dishwasher|beep|timer|taught/i, "Appliance or taught sound", "Short-long", [150, 150, 600]],
 ];
 const vibeFor = ev => (VIBES.find(([re]) => re.test(ev.name) || (ev.taught && re.test("taught"))) || [])[3];
@@ -2169,9 +2208,9 @@ function answerQuestion(q) {
   if (/\b(start|begin|turn on)\b|^listen/.test(t)) { if (!running) start(); return "Listening now."; }
   if (/\b(car|mechanic|engine|report)\b/.test(t)) return carLog.length ? "Car check:\n" + reportText() : "There's no car check yet. Tap to start one.";
   const topics = [
-    [/doorbell|bell|ring/, /doorbell|phone ringing/i], [/knock|\bdoor\b/, /knock|door/i], [/dog|bark/, /dog/i],
+    [/doorbell|bell|ring/, /doorbell|phone ring/i], [/knock|\bdoor\b/, /knock|door/i], [/dog|bark/, /dog/i],
     [/baby|cry/, /baby|crying/i], [/alarm|smoke|fire|siren/, /alarm|siren/i], [/microwave|oven|dryer|washer|dishwasher|beep|timer/, /microwave|oven|dryer|washer|dishwasher|beep|chime|taught/i],
-    [/drop|fell|fall/, /dropped/i], [/talk|speak|said|say|voice|someone/, /speech/i], [/water|faucet|sink/, /water/i],
+    [/drop|fell|fall/, /dropped/i], [/talk|speak|said|say|voice|someone/, /speech/i], [/water|faucet|sink/, /water|faucet|sink|bathtub/i],
   ];
   for (const [ask, match] of topics) if (ask.test(t)) {
     const hit = evs.find(e => match.test(e.name) || (e.taught && match.test("taught")));
