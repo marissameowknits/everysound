@@ -161,6 +161,7 @@
   <button id="summaryBtn">Summary</button>
   <button id="guideBtn">Guide</button>
   <button id="feedbackBtn">Feedback</button>
+  <button id="beepBtn">Beep counter</button>
 </div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
@@ -197,16 +198,44 @@
   <button id="tabMore">More</button>
 </nav>
 
+<dialog id="beep">
+  <form method="dialog" onsubmit="return false">
+    <h2 style="margin-top:0">Beep counter</h2>
+    <p class="hint" style="margin-top:0">Hold the phone close to the beeping device and tap Start counting.</p>
+    <div style="display:flex;align-items:baseline;gap:12px">
+      <div id="bcNow" style="font-family:var(--head);font-size:64px;font-weight:700;line-height:1">0</div>
+      <div><div style="font-weight:700;font-size:18px">beeps</div><div id="bcInfo" class="hint" style="font-size:14px"></div></div>
+    </div>
+    <div id="bcPattern" style="margin-top:6px;font-size:17px"></div>
+    <div id="bcHint" role="status" hidden style="margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--alertbg);color:var(--alerttext)"></div>
+    <div class="row" style="justify-content:flex-start">
+      <button id="bcToggle" type="button" class="primary">Start counting</button>
+      <button id="bcReset" type="button">Reset</button>
+    </div>
+    <label for="bcDevice">Device (to look it up)</label>
+    <input id="bcDevice" type="text" placeholder="Like: Bosch dishwasher" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:16px var(--font)">
+    <div class="row" style="justify-content:flex-start">
+      <button id="bcSearch" type="button" class="primary">Search online</button>
+      <button id="bcCopy" type="button">Copy</button>
+    </div>
+    <div id="bcMsg" class="hint" role="status"></div>
+    <h3 style="margin:14px 0 4px;font-size:15px">Sets heard</h3>
+    <ul id="bcSets" style="list-style:none;padding:0;margin:0"></ul>
+    <div class="row"><button id="bcClose" type="button">Close</button></div>
+  </form>
+</dialog>
+
 <dialog id="more">
   <form method="dialog">
     <h2 style="margin-top:0">More</h2>
     <button type="button" class="moreItem" data-go="askBtn"><strong>Ask in ASL</strong><span>Sign a question, like WHAT THAT?</span></button>
+    <button type="button" class="moreItem" data-go="beepBtn"><strong>Beep counter</strong><span>Count beeps for troubleshooting, then look them up</span></button>
     <button type="button" class="moreItem" data-go="carBtn"><strong>Car check</strong><span>Step-by-step car sounds and a report for a mechanic</span></button>
     <button type="button" class="moreItem" data-go="guideBtn"><strong>Guide</strong><span>Help in text or ASL</span></button>
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accent)">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 00:20</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 00:40</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -690,6 +719,7 @@ function onAudio(e) {
   if (rms > Math.max(0.02, bgLevel * 4) && now - lastOnset > 600) {
     lastOnset = now; pendingOnset = now + 350; lastOnsetSample = totalSamples - data.length;
   }
+  if (bc.on) beepFeed(data, now);
   levels.push({ t: now, rms }); while (levels.length && now - levels[0].t > 30000) levels.shift();
   bgLevel = bgLevel * 0.97 + Math.min(rms, bgLevel * 2 + 0.005) * 0.03;
 
@@ -1049,6 +1079,7 @@ const HELP = [
   [/happening now|big panel|current sound|right now/, "Turn on the Happening now panel in Settings. It shows the current sound in big letters at the top, how long ago it started, and buttons to show it in ASL or name it.", ["settings"]],
   [/save|share|export|spreadsheet|csv|log|send.*(mechanic|vet|landlord)|record of/, "Open Summary, pick a time range, then tap Share to send the summary as text, or Save spreadsheet for a file with every sound, time, loudness, your ratings and what was said. It opens in Google Sheets or Excel.", ["summary"]],
   [/color|colour|accent|background color|customi[sz]e.*(look|color)/, "Open Settings, then under Basics pick an Accent color and a Background color. Text and cards adjust so they stay readable, and you'll get a warning if a color is hard to see. Reset goes back to your theme's colors.", ["settings"]],
+  [/beep|chirp|error code|how many beeps|troubleshoot/, "Open More, then Beep counter. Hold the phone near the device and tap Start counting. It shows how many beeps, and the pattern, like 2, pause, 3 or short, short, long. Type the device name and tap Search online to look up what it means. It also points out smoke alarm, carbon monoxide and low-battery chirp patterns.", []],
   [/button|what.*(do|does)|menu|icons?/, "Ask in ASL: sign a question. Car: car check. Teach: teach your own sounds. Settings: key, sensitivity and alerts. Summary: what happened. Guide: this help. Feedback: report a problem. On cards: Show in ASL, Name this sound, Ignore.", []],
 ];
 const TOPIC_CHIPS = ["How do I start?", "Get a Sign-Speak key", "Too many cards", "It missed a sound", "TV takes over", "Teach my microwave", "Wrong name", "Vibration", "What do the buttons do?"];
@@ -1531,7 +1562,7 @@ function closeEvent(ev) {
   setTimeout(() => buzz(ev), 0);   // after relabeling (taught sound, drop check), give its own feel
   ev.endMs = ev.lastSeen + HOP_MS;
   ev.vec = avgVec(ev.startMs - 100, ev.endMs + 100);   // kept so the card can be named later
-  if ([...ev.heard.keys()].some(l => TONAL.test(l))) matchTaught(ev);
+  if ([...ev.heard.keys()].some(l => TONAL.test(l))) { matchTaught(ev); beepCountOnCard(ev); }
   impactOrCough(ev);
   checkVoice(ev);
   matchTaughtSound(ev);
@@ -1661,6 +1692,106 @@ function matchTaughtSound(ev) {
   let best = null, bestS = 0;
   for (const pr of list) { const c = cosine(v, pr.vec); if (c > bestS) { bestS = c; best = pr; } }
   if (best && bestS >= 0.82) applyTaught(ev, best, Math.round(bestS * 100));
+}
+
+// ---------- Beep counter: how many beeps, what pattern, then look it up ----------
+// Streaming detector on 32 ms frames: a beep is a run of frames with one strong pitch (500-5000 Hz).
+// Beeps less than 1.5 s apart are one set. Inside a set, a gap much longer than the others is a pause (codes like "2, pause, 3").
+const bc = { on: false, carry: new Float32Array(0), inBeep: false, off: 0, start: 0, hz: [], maxE: 1e-6, sets: [] };
+function beepFeed(data, now) {
+  const N = 512, H = 256;
+  const buf = new Float32Array(bc.carry.length + data.length); buf.set(bc.carry); buf.set(data, bc.carry.length);
+  let p = 0;
+  for (; p + N <= buf.length; p += H) {
+    const re = new Float32Array(N), im = new Float32Array(N);
+    for (let i = 0; i < N; i++) re[i] = buf[p + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+    fft(re, im);
+    let peak = 0, pk = 0, sum = 0;
+    for (let k = 16; k < 160; k++) { const m = re[k] * re[k] + im[k] * im[k]; sum += m; if (m > peak) { peak = m; pk = k; } }
+    bc.maxE = Math.max(bc.maxE * 0.9995, peak);
+    const tonal = peak > (sum / 144) * 25 && peak > bc.maxE * 0.03 && peak > 1e-4;
+    const t = now + (p - bc.carry.length) / SR * 1000;
+    if (tonal) { if (!bc.inBeep) { bc.inBeep = true; bc.start = t; bc.hz = []; } bc.hz.push(pk * SR / N); bc.off = 0; }
+    else if (bc.inBeep && ++bc.off >= 3) {
+      bc.inBeep = false;
+      const len = t - bc.start - 2 * H / SR * 1000;
+      if (len >= 12) addBeep({ t: bc.start, len: Math.max(len, 16), hz: bc.hz.sort((a, b) => a - b)[bc.hz.length >> 1] });   // very short chirps count too
+    }
+  }
+  bc.carry = buf.slice(p);
+}
+function addBeep(b) {
+  const last = bc.sets[bc.sets.length - 1];
+  if (last && b.t - last.end < 1500) { last.beeps.push(b); last.end = b.t + b.len; }
+  else bc.sets.push({ beeps: [b], start: b.t, end: b.t + b.len, wall: new Date() });
+  renderBeeps();
+}
+const med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+function describeSet(st) {
+  const bs = st.beeps, n = bs.length;
+  const shortest = Math.min(...bs.map(b => b.len));
+  const kinds = bs.map(b => b.len > shortest * 1.8 && b.len > 350 ? "long" : "short");
+  const gaps = bs.slice(1).map((b, i) => b.t - (bs[i].t + bs[i].len));
+  const g = gaps.length ? med(gaps) : 0;
+  const groups = [1];   // split into groups at long pauses
+  gaps.forEach(x => { if (x > g * 2.2 && x > 400) groups.push(1); else groups[groups.length - 1]++; });
+  const longs = kinds.filter(k => k === "long").length;
+  let pattern = "";
+  if (groups.length > 1) pattern = groups.join(", pause, ") + ` (code ${groups.join("-")})`;
+  else if (longs && longs < n) pattern = kinds.join(", ");
+  else if (longs === n) pattern = "all long";
+  return { n, groups, pattern, longs, hz: Math.round(med(bs.map(b => b.hz))), ms: Math.round(bs.reduce((a, b) => a + b.len, 0) / n) };
+}
+function safetyHint() {   // standard alarm patterns: worth saying plainly
+  const sets = bc.sets; if (sets.length < 2) return "";
+  const a = describeSet(sets[sets.length - 1]), b = describeSet(sets[sets.length - 2]);
+  if (a.n === 3 && b.n === 3) return "3 beeps, pause, repeat is the standard smoke or fire alarm pattern. If it's an alarm, get out and call 911.";
+  if (a.n === 4 && b.n === 4) return "4 beeps, pause, repeat is the standard carbon monoxide alarm pattern. Get to fresh air and call 911.";
+  const gap = (sets[sets.length - 1].start - sets[sets.length - 2].start) / 1000;
+  if (a.n === 1 && b.n === 1 && gap >= 20 && gap <= 90) return "One chirp about every 30 to 60 seconds is usually a smoke or CO alarm with a low battery.";
+  return "";
+}
+function searchText() {
+  const cur = bc.sets[bc.sets.length - 1]; if (!cur) return "";
+  const d = describeSet(cur), dev = $("bcDevice").value.trim();
+  const code = d.groups.length > 1 ? `${d.groups.join(" ")} beeps` : `${d.n} beep${d.n > 1 ? "s" : ""}`;
+  return [dev, code, d.longs && d.longs < d.n ? d.pattern.replace(/,/g, "") : "", "meaning"].filter(Boolean).join(" ");
+}
+function renderBeeps() {
+  const cur = bc.sets[bc.sets.length - 1], d = cur && describeSet(cur);
+  $("bcNow").textContent = d ? d.n : 0;
+  $("bcInfo").textContent = d ? `about ${d.hz} Hz, ${d.ms} ms each` : (bc.on ? "Listening for beeps…" : "");
+  $("bcPattern").textContent = d && d.pattern ? "Pattern: " + d.pattern : "";
+  const h = safetyHint(); $("bcHint").hidden = !h; $("bcHint").textContent = h;
+  const ul = $("bcSets"); ul.innerHTML = "";
+  for (const st of [...bc.sets].reverse().slice(0, 15)) {
+    const x = describeSet(st), li = document.createElement("li");
+    li.style.cssText = "padding:8px 0;border-top:1px solid var(--line)";
+    li.textContent = `${st.wall.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}: ${x.n} beep${x.n > 1 ? "s" : ""}${x.pattern ? " (" + x.pattern + ")" : ""}, about ${x.hz} Hz`;
+    ul.append(li);
+  }
+}
+$("beepBtn").onclick = () => { $("bcMsg").textContent = ""; renderBeeps(); $("beep").showModal(); };
+$("bcToggle").onclick = async () => {
+  if (bc.on) { bc.on = false; $("bcToggle").textContent = "Start counting"; renderBeeps(); return; }
+  if (!running) { await start(); if (!running) return; }
+  bc.on = true; bc.maxE = 1e-6; $("bcToggle").textContent = "Stop counting"; renderBeeps();
+};
+$("bcReset").onclick = () => { bc.sets = []; bc.inBeep = false; renderBeeps(); };
+$("bcSearch").onclick = () => {
+  const q = searchText(); if (!q) { $("bcMsg").textContent = "Count some beeps first."; return; }
+  window.open("https://www.google.com/search?q=" + encodeURIComponent(q), "_blank", "noopener");
+  $("bcMsg").textContent = `Searched: ${q}`;
+};
+$("bcCopy").onclick = () => { const q = searchText(); if (!q) { $("bcMsg").textContent = "Count some beeps first."; return; }
+  navigator.clipboard?.writeText(q).then(() => $("bcMsg").textContent = `Copied: ${q}`, () => $("bcMsg").textContent = q); };
+$("bcClose").onclick = () => $("beep").close();
+$("beep").addEventListener("close", () => { bc.on = false; $("bcToggle").textContent = "Start counting"; });
+
+// Normal sound cards: show how many beeps there were.
+function beepCountOnCard(ev) {
+  const p = beepProfile(sliceHist(ev.startSample, totalSamples)); if (!p || ev.taught) return;
+  ev.describe = `${p.count} beep${p.count > 1 ? "s" : ""}, about ${p.hz} Hz. For the exact count and pattern, use More, Beep counter.`;
 }
 
 function matchTaught(ev) {
