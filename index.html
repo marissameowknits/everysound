@@ -235,7 +235,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 00:55</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 01:05</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -258,13 +258,17 @@
         <option value="now">Now (dark purple and amber)</option>
       </select>
       <label for="avatar">ASL signer</label>
-      <select id="avatar">
+      <div style="display:flex;gap:8px;align-items:center">
+      <select id="avatar" style="flex:1">
         <option value="v2_subj1">Theo (redesigned)</option>
         <option value="v2_subj2">Signer 2</option>
         <option value="v2_subj3">Signer 3</option>
         <option value="MALE">Classic male</option>
         <option value="FEMALE">Classic female</option>
       </select>
+      <button id="avatarPreview" type="button" style="min-height:44px">Preview</button>
+      </div>
+      <div id="avatarPreviewBox" class="hint" style="font-size:13px"></div>
       <label for="textSize">Text size: <strong id="textSizeVal" style="color:var(--text)">100%</strong></label>
       <input id="textSize" type="range" min="70" max="150" step="5" value="100">
       <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Smaller</span><span>Bigger</span></div>
@@ -2306,6 +2310,26 @@ function fixAccentText() {
 function applyTextSize(pct) { document.body.style.zoom = pct / 100; $("textSizeVal") && ($("textSizeVal").textContent = pct + "%"); }
 applyTextSize(cfg.textSize);
 $("textSize").oninput = e => applyTextSize(+e.target.value);   // live preview
+
+// Preview a signer before choosing: signs a short hello with the signer picked in the list (not yet saved).
+const previewCache = new Map();
+$("avatarPreview").onclick = async () => {
+  const btn = $("avatarPreview"), box = $("avatarPreviewBox"), pick = $("avatar").value;
+  const name = $("avatar").selectedOptions[0].textContent;
+  if (!cfg.apiKey) { box.textContent = "Previews need your Sign-Speak key."; return; }
+  btn.disabled = true; btn.textContent = "Loading…"; box.textContent = `Making a short video of ${name}…`;
+  const saved = cfg.avatar; cfg.avatar = pick;
+  try {
+    const url = previewCache.get(pick) || await makeASL("Hello. Nice to meet you.", () => {});
+    previewCache.set(pick, url);
+    box.textContent = "";
+    const v = aslPlayer(url); v.style.maxHeight = "260px"; v.style.objectFit = "contain";
+    const cap = document.createElement("div"); cap.textContent = name; cap.style.marginTop = "4px";
+    box.append(v, cap);
+  } catch (e) { box.textContent = "Preview failed: " + e.message; }
+  finally { cfg.avatar = saved; btn.disabled = false; btn.textContent = "Preview"; }
+};
+$("avatar").onchange = () => { $("avatarPreviewBox").textContent = ""; };
 
 function applyTheme(t) {
   if (t === "night") document.documentElement.removeAttribute("data-theme");
