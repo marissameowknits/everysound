@@ -88,7 +88,12 @@
     border:1px solid var(--line); background:var(--inset); color:var(--text); font:inherit; }
   input[type=range] { width:100%; }
   .row { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
-  [hidden] { display:none !important; }   /* hidden always wins over inline display styles */
+  [hidden] { display:none !important; }
+  dialog .row { flex-wrap:wrap; }
+  dialog .row > button { flex:1 1 auto; }
+  dialog button:not(.primary):not(.moreItem):not(.stop) { background:var(--line); }
+  input[type=time] { min-width:0; width:100%; box-sizing:border-box; }
+  dialog select, dialog input[type=text], dialog input[type=password] { max-width:100%; box-sizing:border-box; }   /* hidden always wins over inline display styles */
   .hint { color:var(--muted); font-size:14px; }
   #tabs { position:fixed; left:0; right:0; bottom:0; z-index:6; display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
     background:var(--bg); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
@@ -201,7 +206,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accent)">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-18 23:55</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 00:05</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
