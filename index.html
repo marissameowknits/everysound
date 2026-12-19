@@ -235,7 +235,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 01:15</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 01:25</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -1015,13 +1015,30 @@ async function makeASL(text, onStatus) {
   if (produceSignWorks) {
     try {
       onStatus && onStatus("signing");
-      const body = { english: text, request_class: "BLOCKING", model: cfg.avatar };
+      const body = { english: text, request_class: "BLOCKING", model: cfg.avatar, resolution: 512 };   // same as the official SDK
       if (cfg.aslBg === "solid" && /^v2_/.test(cfg.avatar)) { body.background = "solid"; body.background_color = cfg.aslBgColor; }
-      const res = await fetch("https://api.sign-speak.com/produce-sign", {
+      let res = await fetch("https://api.sign-speak.com/produce-sign", {
         method: "POST", headers: { "X-api-key": cfg.apiKey, "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (res.status === 200) {
         const blob = await res.blob();
         if (blob.size > 1000) { lastAslSource = "production"; return URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: "video/mp4" })); }
+      }
+      // 202 = still working (BLOCKING takes too long and becomes a BATCH). Check back every second,
+      // up to 60 times, at /produce-sign/<batch_id>, the way the official Sign-Speak SDK does.
+      if (res.status === 202) {
+        let id = ""; try { id = (await res.json()).batch_id; } catch {}
+        if (id) {
+          onStatus && onStatus("making video");
+          for (let i = 0; i < 60; i++) {
+            await new Promise(r => setTimeout(r, 1000));
+            const r2 = await fetch(`https://api.sign-speak.com/produce-sign/${encodeURIComponent(id)}`, { headers: { "X-api-key": cfg.apiKey } });
+            if (r2.status === 200) {
+              const blob = await r2.blob();
+              if (blob.size > 1000) { lastAslSource = "production"; return URL.createObjectURL(blob.type && blob.type !== "application/json" ? blob : new Blob([blob], { type: "video/mp4" })); }
+            } else if (r2.status !== 202) { res = r2; break; }
+            onStatus && onStatus(`making video (${i + 1} s)`);
+          }
+        }
       }
       if (res.status === 429) throw new Error("Sign-Speak is busy or out of credit. Try again soon.");
       let detail = ""; try { detail = (await res.text()).slice(0, 160); } catch {}
