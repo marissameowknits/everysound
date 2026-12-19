@@ -206,7 +206,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accent)">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 00:05</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 00:20</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -236,6 +236,15 @@
         <option value="MALE">Classic male</option>
         <option value="FEMALE">Classic female</option>
       </select>
+      <label>Colors</label>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <label for="accentPick" style="margin:0">Accent</label>
+        <input id="accentPick" type="color" value="#38bdf8" style="width:52px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--inset)">
+        <label for="bgPick" style="margin:0">Background</label>
+        <input id="bgPick" type="color" value="#0f172a" style="width:52px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--inset)">
+        <button id="colorReset" type="button" style="flex:1;min-height:44px">Reset</button>
+      </div>
+      <div id="colorNote" class="hint" style="font-size:13px;margin-top:4px">Text and cards adjust to stay readable.</div>
     </section>
     <section class="sgroup">
       <h3>Alerts</h3>
@@ -414,7 +423,9 @@
 
 <script>
   // Apply the saved theme right away, before the sound model loads, so the screen doesn't flash.
-  try { const t = JSON.parse(localStorage.getItem("es_theme") || '"night"'); if (t !== "night") document.documentElement.setAttribute("data-theme", t); } catch {}
+  try { const t = JSON.parse(localStorage.getItem("es_theme") || '"night"'); if (t !== "night") document.documentElement.setAttribute("data-theme", t);
+    const a = JSON.parse(localStorage.getItem("es_accent") || "null"), g = JSON.parse(localStorage.getItem("es_customBg") || "null");
+    if (a) document.documentElement.style.setProperty("--accent", a); if (g) document.documentElement.style.setProperty("--bg", g); } catch {}
   // Chrome fires this when the app can be installed; we show our own button.
   let deferredInstall = null;
   window.addEventListener("beforeinstallprompt", e => {
@@ -455,7 +466,7 @@ const cfg = {
   autoSpeech: store.get("autoSpeech", true),
   vibrate: store.get("vibrate", true),
   hideSpeech: store.get("hideSpeech", false),
-  theme: store.get("theme", "night"), nowOn: store.get("nowOn", false), saverOn: store.get("saverOn", false),
+  theme: store.get("theme", "night"), accent: store.get("accent", null), customBg: store.get("customBg", null), nowOn: store.get("nowOn", false), saverOn: store.get("saverOn", false),
   quietOn: store.get("quietOn", false), quietFrom: store.get("quietFrom", "22:00"), quietTo: store.get("quietTo", "07:00"),
   muted: store.get("muted", []),
 };
@@ -1037,6 +1048,7 @@ const HELP = [
   [/loud|close|far|distance|another room|how near/, "Each card says how loud the sound was compared with the room's normal background: loud and likely close by, clear and likely in this room, or faint and maybe farther away. It's a rough guide, since a quiet sound nearby and a loud one far away can seem alike.", []],
   [/happening now|big panel|current sound|right now/, "Turn on the Happening now panel in Settings. It shows the current sound in big letters at the top, how long ago it started, and buttons to show it in ASL or name it.", ["settings"]],
   [/save|share|export|spreadsheet|csv|log|send.*(mechanic|vet|landlord)|record of/, "Open Summary, pick a time range, then tap Share to send the summary as text, or Save spreadsheet for a file with every sound, time, loudness, your ratings and what was said. It opens in Google Sheets or Excel.", ["summary"]],
+  [/color|colour|accent|background color|customi[sz]e.*(look|color)/, "Open Settings, then under Basics pick an Accent color and a Background color. Text and cards adjust so they stay readable, and you'll get a warning if a color is hard to see. Reset goes back to your theme's colors.", ["settings"]],
   [/button|what.*(do|does)|menu|icons?/, "Ask in ASL: sign a question. Car: car check. Teach: teach your own sounds. Settings: key, sensitivity and alerts. Summary: what happened. Guide: this help. Feedback: report a problem. On cards: Show in ASL, Name this sound, Ignore.", []],
 ];
 const TOPIC_CHIPS = ["How do I start?", "Get a Sign-Speak key", "Too many cards", "It missed a sound", "TV takes over", "Teach my microwave", "Wrong name", "Vibration", "What do the buttons do?"];
@@ -2098,6 +2110,50 @@ $("reportSign").onclick = async () => {
 
 $("teachBtn").onclick = () => { $("teachMsg").textContent = ""; renderProfiles(); $("teach").showModal(); };
 $("teachRec").onclick = teachRecord;
+// ---------- Custom colors: accent + background, with readable text worked out automatically ----------
+const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgb2hex = c => "#" + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+const mix = (a, b, t) => rgb2hex(hex2rgb(a).map((v, i) => v + (hex2rgb(b)[i] - v) * t));
+function lum(h) { return hex2rgb(h).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0); }
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const COLOR_VARS = ["--accent", "--onaccent", "--bg", "--card", "--line", "--inset", "--text", "--muted", "--soft"];
+function applyColors(accent = cfg.accent, bg = cfg.customBg) {
+  const st = document.documentElement.style;
+  for (const v of COLOR_VARS) st.removeProperty(v);
+  if (bg) {
+    const dark = lum(bg) < 0.2, text = dark ? "#f5f5f7" : "#111111";
+    st.setProperty("--bg", bg);
+    st.setProperty("--card", mix(bg, text, 0.07));
+    st.setProperty("--line", mix(bg, text, 0.2));
+    st.setProperty("--inset", mix(bg, dark ? "#000000" : "#ffffff", dark ? 0.35 : 0.6));
+    st.setProperty("--soft", mix(bg, text, 0.12));
+    st.setProperty("--text", text);
+    st.setProperty("--muted", mix(text, bg, 0.35));   // still well above 4.5:1 on the background
+  }
+  if (accent) {
+    st.setProperty("--accent", accent);
+    st.setProperty("--onaccent", contrast(accent, "#000000") >= contrast(accent, "#ffffff") ? "#000000" : "#ffffff");
+  }
+  const m = document.querySelector('meta[name="theme-color"]'); if (m && bg) m.content = bg;
+}
+function colorWarning() {
+  const cs = getComputedStyle(document.documentElement);
+  const a = (cs.getPropertyValue("--accent") || "").trim(), b = (cs.getPropertyValue("--bg") || "").trim();
+  if (!/^#[0-9a-f]{6}$/i.test(a) || !/^#[0-9a-f]{6}$/i.test(b)) return "Text and cards adjust to stay readable.";
+  const c = contrast(a, b);
+  return c < 3 ? `Heads up: this accent is hard to see on this background (contrast ${c.toFixed(1)}:1). Try a lighter or darker accent.` : "Text and cards adjust to stay readable.";
+}
+function showColorPickers() {
+  const cs = getComputedStyle(document.documentElement);
+  const cur = v => { const x = (cs.getPropertyValue(v) || "").trim(); return /^#[0-9a-f]{6}$/i.test(x) ? x : null; };
+  $("accentPick").value = cfg.accent || cur("--accent") || "#38bdf8";
+  $("bgPick").value = cfg.customBg || cur("--bg") || "#0f172a";
+  $("colorNote").textContent = colorWarning();
+}
+$("accentPick").oninput = e => { applyColors(e.target.value, $("bgPick").dataset.touched ? $("bgPick").value : cfg.customBg); $("accentPick").dataset.touched = 1; $("colorNote").textContent = colorWarning(); };
+$("bgPick").oninput = e => { $("bgPick").dataset.touched = 1; applyColors($("accentPick").dataset.touched ? $("accentPick").value : cfg.accent, e.target.value); $("colorNote").textContent = colorWarning(); };
+$("colorReset").onclick = () => { delete $("accentPick").dataset.touched; delete $("bgPick").dataset.touched; $("accentPick").dataset.reset = 1; applyColors(null, null); showColorPickers(); };
+
 function applyTheme(t) {
   if (t === "night") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", t);
@@ -2105,9 +2161,10 @@ function applyTheme(t) {
   if (m) m.content = { night: "#0f172a", clear: "#ffffff", now: "#14111f" }[t] || "#0f172a";
 }
 applyTheme(cfg.theme);
+applyColors();
 setTimeout(renderNow, 0);
-$("theme").onchange = e => applyTheme(e.target.value);   // live preview while choosing
-dlg.addEventListener("close", () => applyTheme(cfg.theme));   // Close without Save puts the old theme back
+$("theme").onchange = e => { applyTheme(e.target.value); applyColors(); showColorPickers(); };   // live preview while choosing
+dlg.addEventListener("close", () => { applyTheme(cfg.theme); applyColors(); for (const k of ["touched", "reset"]) { delete $("accentPick").dataset[k]; delete $("bgPick").dataset[k]; } });   // Close without Save puts the old theme back
 // Tab bar and More sheet
 function setTab(id) { for (const b of document.querySelectorAll("#tabs button")) b.removeAttribute("aria-current"); $(id).setAttribute("aria-current", "page"); }
 $("tabSounds").onclick = () => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); setTab("tabSounds"); scrollTo({ top: 0, behavior: "smooth" }); };
@@ -2122,7 +2179,7 @@ function showKeyState() {
   $("keyBox").open = !cfg.apiKey;
 }
 $("settingsBtn").onclick = () => {
-  showKeyState();
+  showKeyState(); setTimeout(showColorPickers, 0);
   $("theme").value = cfg.theme; $("nowOn").checked = cfg.nowOn; $("saverOn").checked = cfg.saverOn; $("battInfo").textContent = battText();
   $("quietOn").checked = cfg.quietOn; $("quietFrom").value = cfg.quietFrom; $("quietTo").value = cfg.quietTo;
   $("apiKey").value = cfg.apiKey; $("avatar").value = cfg.avatar;
@@ -2151,6 +2208,9 @@ $("saveSettings").onclick = () => {
   cfg.avatar = $("avatar").value; cfg.aslBg = $("aslBg").value; cfg.aslBgColor = $("aslBgColor").value; cfg.sens = SENS[+$("sens").value - 1][0];
   cfg.autoSpeech = $("autoSpeech").checked; cfg.vibrate = $("vibrate").checked;
   cfg.hideSpeech = $("hideSpeech").checked;
+  if ($("accentPick").dataset.reset) { cfg.accent = null; cfg.customBg = null; }
+  if ($("accentPick").dataset.touched) cfg.accent = $("accentPick").value;
+  if ($("bgPick").dataset.touched) cfg.customBg = $("bgPick").value;
   cfg.theme = $("theme").value; cfg.nowOn = $("nowOn").checked; cfg.saverOn = $("saverOn").checked;
   cfg.quietOn = $("quietOn").checked; cfg.quietFrom = $("quietFrom").value || "22:00"; cfg.quietTo = $("quietTo").value || "07:00";
   for (const k of Object.keys(cfg)) store.set(k, cfg[k]);
