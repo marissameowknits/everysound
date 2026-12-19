@@ -132,7 +132,7 @@
   <button id="guideBtn" style="flex:1">Guide</button>
   <button id="feedbackBtn" style="flex:1">Feedback</button>
 </div>
-<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 22:30</div>
+<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 22:45</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
   <div class="stepbox">
@@ -165,10 +165,18 @@
     </select>
     <label for="avatar">ASL avatar</label>
     <select id="avatar">
-      <option value="default-female">default-female</option>
-      <option value="default-male">default-male</option>
-      <option value="v2-subject-1">v2-subject-1</option>
+      <option value="v2_subj1">Theo (redesigned)</option>
+      <option value="v2_subj2">Signer 2</option>
+      <option value="v2_subj3">Signer 3</option>
+      <option value="MALE">Classic male</option>
+      <option value="FEMALE">Classic female</option>
     </select>
+    <label for="aslBg">ASL video background</label>
+    <div style="display:flex;gap:8px;align-items:center">
+      <select id="aslBg" style="flex:1"><option value="original">Original</option><option value="solid">Solid color</option></select>
+      <input id="aslBgColor" type="color" value="#ffffff" aria-label="Background color" style="width:52px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--inset)">
+    </div>
+    <div class="hint" style="font-size:13px">Solid color works with Theo, Signer 2 and Signer 3.</div>
     <label for="sens">Sensitivity: <strong id="sensVal" style="color:var(--text)"></strong></label>
     <input id="sens" type="range" min="1" max="5" step="1">
     <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Least sensitive</span><span>Most sensitive</span></div>
@@ -360,7 +368,8 @@ const store = {
 };
 const cfg = {
   apiKey: store.get("apiKey", ""),
-  avatar: store.get("avatar", "default-female"),
+  avatar: ({ "default-female": "FEMALE", "default-male": "MALE", "v2-subject-1": "v2_subj1" })[store.get("avatar", "v2_subj1")] || store.get("avatar", "v2_subj1"),
+  aslBg: store.get("aslBg", "original"), aslBgColor: store.get("aslBgColor", "#ffffff"),
   sens: store.get("sens", 0.3),
   autoSpeech: store.get("autoSpeech", true),
   vibrate: store.get("vibrate", true),
@@ -846,15 +855,45 @@ const ACT = {
   ssSite:  ["About Sign-Speak", () => { window.open("https://www.sign-speak.com", "_blank", "noopener"); }],
   testVib: ["Feel the doorbell pattern", () => { if (navigator.vibrate) { navigator.vibrate([200, 150, 200]); return "That was the doorbell: short-short."; } return "This phone doesn't allow web apps to vibrate (iPhones don't)."; }],
 };
+// ---------- One way to make every ASL video ----------
+// Tries Sign-Speak's ASL Production endpoint (5 avatars, background color). If that isn't
+// available with this key or browser, it falls back to the /v1 sign generation endpoint.
+const V1_AVATAR = { v2_subj1: "v2-subject-1", v2_subj2: "v2-subject-1", v2_subj3: "v2-subject-1", MALE: "default-male", FEMALE: "default-female" };
+let produceSignWorks = true;   // remembered for this session after the first failure
+async function makeASL(text, onStatus) {
+  text = String(text || "").trim(); if (!text) throw new Error("Nothing to sign");
+  if (!cfg.apiKey) throw new Error("Add your Sign-Speak key in Settings");
+  if (produceSignWorks) {
+    try {
+      onStatus && onStatus("signing");
+      const body = { english: text, request_class: "BLOCKING", model: cfg.avatar };
+      if (cfg.aslBg === "solid" && /^v2_/.test(cfg.avatar)) { body.background = "solid"; body.background_color = cfg.aslBgColor; }
+      const res = await fetch("https://api.sign-speak.com/produce-sign", {
+        method: "POST", headers: { "X-api-key": cfg.apiKey, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (res.status === 200) {
+        const blob = await res.blob();
+        if (blob.size > 1000) return URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: "video/mp4" }));
+      }
+      if (res.status === 429) throw new Error("Sign-Speak is busy or out of credit. Try again soon.");
+      produceSignWorks = false;   // 401/404/202 etc: use the other endpoint from now on
+    } catch (e) {
+      if (/busy or out of credit/.test(e.message)) throw e;
+      produceSignWorks = false;   // network or browser block (CORS)
+    }
+  }
+  const job = await api("/sign/generations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
+    body: JSON.stringify({ model: "slg.3.md", input: { text }, avatar: V1_AVATAR[cfg.avatar] || "default-female" }) });
+  const done = await pollJob("/sign/generations", job.id, onStatus);
+  return done.output.url;
+}
+
 // ASL videos for guide and tour text, cached so the same answer isn't paid for twice.
 const aslCache = new Map();
 async function aslVideoFor(text, onStatus) {
-  const key = text.trim();
+  const key = [text.trim(), cfg.avatar, cfg.aslBg, cfg.aslBgColor].join("|");
   if (aslCache.has(key)) return aslCache.get(key);
-  const job = await api("/sign/generations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
-    body: JSON.stringify({ model: "slg.3.md", input: { text: key }, avatar: cfg.avatar }) });
-  const done = await pollJob("/sign/generations", job.id, onStatus);
-  aslCache.set(key, done.output.url); return done.output.url;
+  const url = await makeASL(text.trim(), onStatus);
+  aslCache.set(key, url); return url;
 }
 function aslPlayer(url) {
   const v = document.createElement("video");
@@ -1197,9 +1236,7 @@ $("sumSign").onclick = async () => {
     : "No sounds happened.";
   b.disabled = true; b.textContent = "Making ASL video…";
   try {
-    const job = await api("/sign/generations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
-      body: JSON.stringify({ model: "slg.3.md", input: { text }, avatar: cfg.avatar }) });
-    const done = await pollJob("/sign/generations", job.id, st => b.textContent = "ASL: " + st + "…");
+    const done = { output: { url: await makeASL(text, st => b.textContent = "ASL: " + st + "…") } };
     const v = document.createElement("video");
     Object.assign(v, { src: done.output.url, controls: true, autoplay: true, muted: true, playsInline: true });
     v.style.width = "100%"; $("sumASL").append(v); b.textContent = "ASL ready";
@@ -1759,9 +1796,7 @@ function showAnswer(question, answer) {
   b.onclick = async () => {
     b.disabled = true; b.textContent = "Making ASL video…";
     try {
-      const job = await api("/sign/generations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify({ model: "slg.3.md", input: { text: answer.replace(/\n/g, ". ") }, avatar: cfg.avatar }) });
-      const done = await pollJob("/sign/generations", job.id, st => b.textContent = "ASL: " + st + "…");
+      const done = { output: { url: await makeASL(answer.replace(/\n/g, ". "), st => b.textContent = "ASL: " + st + "…") } };
       const v = document.createElement("video");
       Object.assign(v, { src: done.output.url, controls: true, autoplay: true, muted: true, playsInline: true });
       out.append(v); b.textContent = "ASL ready";
@@ -1780,12 +1815,7 @@ async function showASL(ev) {
   const text = ev.transcript ? ev.transcript : ev.name;
   btn.disabled = true; btn.textContent = "Making ASL video…";
   try {
-    const job = await api("/sign/generations", {
-      method: "POST",
-      headers: { "Idempotency-Key": crypto.randomUUID() },
-      body: JSON.stringify({ model: "slg.3.md", input: { text }, avatar: cfg.avatar }),
-    });
-    const done = await pollJob("/sign/generations", job.id, s => btn.textContent = "ASL: " + s + "…");
+    const done = { output: { url: await makeASL(text, s => btn.textContent = "ASL: " + s + "…") } };
     const v = document.createElement("video");
     v.src = done.output.url; v.controls = true; v.autoplay = true; v.muted = true; v.playsInline = true; v.loop = true;
     ev.el.append(v);
@@ -1847,9 +1877,7 @@ $("reportSign").onclick = async () => {
     : "No mechanical sounds were found.";
   btn.disabled = true; btn.textContent = "Making ASL video…";
   try {
-    const job = await api("/sign/generations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
-      body: JSON.stringify({ model: "slg.3.md", input: { text: "Car check. " + summary }, avatar: cfg.avatar }) });
-    const done = await pollJob("/sign/generations", job.id, s => btn.textContent = "ASL: " + s + "…");
+    const done = { output: { url: await makeASL("Car check. " + summary, s => btn.textContent = "ASL: " + s + "…") } };
     const v = document.createElement("video");
     Object.assign(v, { src: done.output.url, controls: true, autoplay: true, muted: true, playsInline: true });
     v.style.width = "100%"; out.append(v); btn.textContent = "ASL ready";
@@ -1871,6 +1899,7 @@ $("settingsBtn").onclick = () => {
   $("theme").value = cfg.theme;
   $("quietOn").checked = cfg.quietOn; $("quietFrom").value = cfg.quietFrom; $("quietTo").value = cfg.quietTo;
   $("apiKey").value = cfg.apiKey; $("avatar").value = cfg.avatar;
+  $("aslBg").value = cfg.aslBg; $("aslBgColor").value = cfg.aslBgColor;
   $("sens").value = levelFor(cfg.sens); showSens(levelFor(cfg.sens));
   $("autoSpeech").checked = cfg.autoSpeech; $("vibrate").checked = cfg.vibrate;
   $("hideSpeech").checked = cfg.hideSpeech; renderMuted();
@@ -1892,7 +1921,7 @@ $("saveSettings").onclick = () => {
   cfg.apiKey = $("apiKey").value.trim();
   if (cfg.apiKey.startsWith("s8k_sk_"))
     alert("That is a secret key. Use a publishable key (s8k_pk_…) in a phone app.");
-  cfg.avatar = $("avatar").value; cfg.sens = SENS[+$("sens").value - 1][0];
+  cfg.avatar = $("avatar").value; cfg.aslBg = $("aslBg").value; cfg.aslBgColor = $("aslBgColor").value; cfg.sens = SENS[+$("sens").value - 1][0];
   cfg.autoSpeech = $("autoSpeech").checked; cfg.vibrate = $("vibrate").checked;
   cfg.hideSpeech = $("hideSpeech").checked;
   cfg.theme = $("theme").value;
