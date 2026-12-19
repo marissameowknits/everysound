@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;700&family=Lexend:wght@300;400;500;600;700&family=Nunito:wght@300;400;600;700&family=Roboto+Slab:wght@300;400;500;700&display=swap">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <title>EverySound</title>
@@ -235,7 +235,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 01:50</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 02:00</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -272,6 +272,13 @@
       <label for="textSize">Text size: <strong id="textSizeVal" style="color:var(--text)">100%</strong></label>
       <input id="textSize" type="range" min="70" max="150" step="5" value="100">
       <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Smaller</span><span>Bigger</span></div>
+      <label for="fontPick">Font: <strong id="fontVal" style="color:var(--text)"></strong></label>
+      <input id="fontPick" type="range" min="0" max="6" step="1" value="0">
+      <label for="fontWeight">Boldness: <strong id="weightVal" style="color:var(--text)"></strong></label>
+      <input id="fontWeight" type="range" min="300" max="700" step="100" value="400">
+      <label for="fontSpace">Letter spacing: <strong id="spaceVal" style="color:var(--text)"></strong></label>
+      <input id="fontSpace" type="range" min="0" max="4" step="1" value="0">
+      <div id="fontPreview" style="margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--inset);font-size:17px">Someone knocking on the door. Dog barking 3 times.</div>
       <label>Colors</label>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
         <label for="accentPick" style="margin:0">Accent</label>
@@ -503,7 +510,7 @@ const cfg = {
   autoSpeech: store.get("autoSpeech", true),
   vibrate: store.get("vibrate", true),
   hideSpeech: store.get("hideSpeech", false),
-  theme: store.get("theme", "night"), textSize: store.get("textSize", 100), accent: store.get("accent", null), customBg: store.get("customBg", null), nowOn: store.get("nowOn", false), saverOn: store.get("saverOn", false),
+  theme: store.get("theme", "night"), fontPick: store.get("fontPick", 0), fontWeight: store.get("fontWeight", 400), fontSpace: store.get("fontSpace", 0), textSize: store.get("textSize", 100), accent: store.get("accent", null), customBg: store.get("customBg", null), nowOn: store.get("nowOn", false), saverOn: store.get("saverOn", false),
   quietOn: store.get("quietOn", false), quietFrom: store.get("quietFrom", "22:00"), quietTo: store.get("quietTo", "07:00"),
   muted: store.get("muted", []),
 };
@@ -1114,7 +1121,7 @@ const HELP = [
   [/smoke|fire|alarm|emergency|danger|safe(ty)?/, "EverySound can alert you to alarms, but it's not a replacement for a certified smoke alarm with a strobe light or bed shaker. It stops when the phone locks, sleeps or the battery dies.", []],
   [/avatar|signer|asl video/, "Change the ASL avatar in Settings. Any card's Show in ASL button plays that sound or caption as a signing avatar.", ["settings"]],
   [/sensitiv|slider/, "In Settings, slide right for more sensitive (catches faint sounds, more guesses) or left for less sensitive (only clear sounds). Balanced suits most homes.", ["more", "less"]],
-  [/update|version|old|new version/, "The version is shown under the Summary button. To update, close EverySound completely and reopen it. GitHub can take up to 10 minutes to show a new version.", []],
+  [/update|version|\bold\b|new version/, "The version is shown under the Summary button. To update, close EverySound completely and reopen it. GitHub can take up to 10 minutes to show a new version.", []],
   [/delete|remove|forget|clear/, "Delete a taught sound with the Teach button. Undo an ignored sound in Settings. Sound cards clear when you close the app.", ["teach", "settings"]],
   [/feedback|bug|glitch|report|suggest|idea|broken|crash/, "Tap Feedback, pick a type, and describe what happened. It includes your last 5 cards so we can see the problem.", ["feedback"]],
   [/right|wrong button|rating|rate|accura|how good|score/, "Tap Right or Wrong on each card. EverySound keeps score, and Summary shows how often it's right, overall and for each sound. Wrong also lets you name what it really was, so the app learns.", ["summary"]],
@@ -1124,6 +1131,7 @@ const HELP = [
   [/happening now|big panel|current sound|right now/, "Turn on the Happening now panel in Settings. It shows the current sound in big letters at the top, how long ago it started, and buttons to show it in ASL or name it.", ["settings"]],
   [/save|share|export|spreadsheet|csv|log|send.*(mechanic|vet|landlord)|record of/, "Open Summary, pick a time range, then tap Share to send the summary as text, or Save spreadsheet for a file with every sound, time, loudness, your ratings and what was said. It opens in Google Sheets or Excel.", ["summary"]],
   [/text size|font size|too big|too small|bigger text|smaller text|zoom/, "Open Settings. Under Basics, slide Text size left for smaller text or right for bigger text, from 70% to 150%. It changes as you slide, and Save keeps it.", ["settings"]],
+  [/font|typeface|bold|letter spacing|spacing/, "Open Settings. Under Basics, slide Font to try different fonts, Boldness to make text lighter or bolder, and Letter spacing to spread letters out. The preview line changes as you slide. Save keeps it.", ["settings"]],
   [/color|colour|accent|background color|customi[sz]e.*(look|color)/, "Open Settings, then under Basics pick an Accent color and a Background color. Text and cards adjust so they stay readable, and you'll get a warning if a color is hard to see. Reset goes back to your theme's colors.", ["settings"]],
   [/beep|chirp|error code|how many beeps|troubleshoot/, "Open More, then Beep counter. Hold the phone near the device and tap Start counting. It shows how many beeps, and the pattern, like 2, pause, 3 or short, short, long. Type the device name and tap Search online to look up what it means. It also points out smoke alarm, carbon monoxide and low-battery chirp patterns.", []],
   [/button|what.*(do|does)|menu|icons?/, "Ask in ASL: sign a question. Car: car check. Teach: teach your own sounds. Settings: key, sensitivity and alerts. Summary: what happened. Guide: this help. Feedback: report a problem. On cards: Show in ASL, Name this sound, Ignore.", []],
@@ -2411,6 +2419,32 @@ $("avatarPreview").onclick = async () => {
 };
 $("avatar").onchange = () => { $("avatarPreviewBox").textContent = ""; };
 
+// ---------- Font style: font, boldness, letter spacing ----------
+const FONTS = [
+  ["Theme default", null],
+  ["Inter", "Inter, system-ui, sans-serif"],
+  ["Atkinson Hyperlegible (made for low vision)", '"Atkinson Hyperlegible", system-ui, sans-serif'],
+  ["Lexend (made for easier reading)", "Lexend, system-ui, sans-serif"],
+  ["Nunito (rounded)", "Nunito, system-ui, sans-serif"],
+  ["Roboto Slab (serif)", '"Roboto Slab", Georgia, serif'],
+  ["Space Grotesk", '"Space Grotesk", system-ui, sans-serif'],
+];
+const WEIGHTS = { 300: "Light", 400: "Normal", 500: "Medium", 600: "Semi-bold", 700: "Bold" };
+const SPACES = [0, 0.02, 0.04, 0.06, 0.08];
+function applyFont(pick, weight, space) {
+  const st = document.documentElement.style, f = FONTS[pick] || FONTS[0];
+  if (f[1]) { st.setProperty("--font", f[1]); st.setProperty("--head", f[1]); } else { st.removeProperty("--font"); st.removeProperty("--head"); }
+  document.body.style.fontWeight = weight;
+  document.body.style.letterSpacing = SPACES[space] ? SPACES[space] + "em" : "";
+  if ($("fontVal")) {
+    $("fontVal").textContent = f[0]; $("weightVal").textContent = WEIGHTS[weight] || weight;
+    $("spaceVal").textContent = ["Normal", "A little wider", "Wider", "Much wider", "Widest"][space];
+  }
+}
+applyFont(cfg.fontPick, cfg.fontWeight, cfg.fontSpace);
+const fontLive = () => applyFont(+$("fontPick").value, +$("fontWeight").value, +$("fontSpace").value);
+for (const id of ["fontPick", "fontWeight", "fontSpace"]) $(id).oninput = fontLive;   // live preview
+
 function applyTheme(t) {
   if (t === "night") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", t);
@@ -2421,7 +2455,7 @@ applyTheme(cfg.theme);
 applyColors();
 setTimeout(renderNow, 0);
 $("theme").onchange = e => { applyTheme(e.target.value); applyColors(); showColorPickers(); };   // live preview while choosing
-dlg.addEventListener("close", () => { applyTheme(cfg.theme); applyColors(); applyTextSize(cfg.textSize); for (const k of ["touched", "reset"]) { delete $("accentPick").dataset[k]; delete $("bgPick").dataset[k]; } });   // Close without Save puts the old theme back
+dlg.addEventListener("close", () => { applyTheme(cfg.theme); applyColors(); applyTextSize(cfg.textSize); applyFont(cfg.fontPick, cfg.fontWeight, cfg.fontSpace); for (const k of ["touched", "reset"]) { delete $("accentPick").dataset[k]; delete $("bgPick").dataset[k]; } });   // Close without Save puts the old theme back
 // Tab bar and More sheet
 function setTab(id) { for (const b of document.querySelectorAll("#tabs button")) b.removeAttribute("aria-current"); $(id).setAttribute("aria-current", "page"); }
 $("tabSounds").onclick = () => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); setTab("tabSounds"); scrollTo({ top: 0, behavior: "smooth" }); };
@@ -2436,7 +2470,8 @@ function showKeyState() {
   $("keyBox").open = !cfg.apiKey;
 }
 $("settingsBtn").onclick = () => {
-  showKeyState(); setTimeout(showColorPickers, 0); markSigners();
+  showKeyState(); setTimeout(showColorPickers, 0);
+  $("fontPick").value = cfg.fontPick; $("fontWeight").value = cfg.fontWeight; $("fontSpace").value = cfg.fontSpace; applyFont(cfg.fontPick, cfg.fontWeight, cfg.fontSpace); markSigners();
   $("textSize").value = cfg.textSize; applyTextSize(cfg.textSize);
   $("theme").value = cfg.theme; $("nowOn").checked = cfg.nowOn; $("saverOn").checked = cfg.saverOn; $("battInfo").textContent = battText();
   $("quietOn").checked = cfg.quietOn; $("quietFrom").value = cfg.quietFrom; $("quietTo").value = cfg.quietTo;
@@ -2470,6 +2505,7 @@ $("saveSettings").onclick = () => {
   if ($("accentPick").dataset.touched) cfg.accent = $("accentPick").value;
   if ($("bgPick").dataset.touched) cfg.customBg = $("bgPick").value;
   cfg.textSize = +$("textSize").value;
+  cfg.fontPick = +$("fontPick").value; cfg.fontWeight = +$("fontWeight").value; cfg.fontSpace = +$("fontSpace").value;
   cfg.theme = $("theme").value; cfg.nowOn = $("nowOn").checked; cfg.saverOn = $("saverOn").checked;
   cfg.quietOn = $("quietOn").checked; cfg.quietFrom = $("quietFrom").value || "22:00"; cfg.quietTo = $("quietTo").value || "07:00";
   for (const k of Object.keys(cfg)) store.set(k, cfg[k]);
