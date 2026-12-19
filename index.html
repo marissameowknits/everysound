@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <title>EverySound</title>
@@ -14,28 +15,52 @@
   :root {
     --bg:#0f172a; --card:#1e293b; --line:#334155; --text:#f1f5f9; --muted:#94a3b8;
     --accent:#38bdf8; --alert:#f43f5e; --warn:#f59e0b; --ok:#22c55e;
+    --inset:var(--inset); --onaccent:#04263a; --soft:#1e3a5f; --alertbg:#4c0519; --alerttext:#fda4af;
+    --warnbg:#422006; --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --head:var(--font);
+  }
+  /* Theme: Clear (white, high contrast, large readable type) */
+  :root[data-theme=clear] {
+    --bg:#ffffff; --card:#ffffff; --line:#c8c8c8; --text:#111111; --muted:#404040;
+    --accent:#1d4ed8; --alert:#b91c1c; --warn:#b45309; --ok:#15803d;
+    --inset:#f1f5f9; --onaccent:#ffffff; --soft:#dbeafe; --alertbg:#fee2e2; --alerttext:#991b1b;
+    --warnbg:#fef3c7; --font:"Atkinson Hyperlegible",system-ui,sans-serif; --head:var(--font);
+  }
+  :root[data-theme=clear] body { font-size:17px; }
+  :root[data-theme=clear] .ev { border:2px solid #111111; }
+  :root[data-theme=clear] .ev.alert { border-color:var(--alert); background:var(--alertbg); }
+  :root[data-theme=clear] .ev .actions button { background:#ffffff; color:#111111; }
+  :root[data-theme=clear] header { border-bottom:3px solid #111111; }
+  :root[data-theme=clear] button { border:2px solid #111111; }
+  :root[data-theme=clear] button.primary, :root[data-theme=clear] button.stop { border-color:transparent; }
+  /* Theme: Now (deep purple with amber) */
+  :root[data-theme=now] {
+    --bg:#14111f; --card:#221b36; --line:#3a3157; --text:#f4f1fb; --muted:#b9b0d4;
+    --accent:#fbbf24; --alert:#fb7185; --warn:#fbbf24; --ok:#5eead4;
+    --inset:#14111f; --onaccent:#1f1400; --soft:#332a4d; --alertbg:#4a1525; --alerttext:#fecdd3;
+    --warnbg:#3d2c0a; --font:Inter,system-ui,sans-serif; --head:"Space Grotesk",Inter,sans-serif;
   }
   * { box-sizing:border-box; }
   html,body { margin:0; background:var(--bg); color:var(--text);
-    font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+    font:16px/1.4 var(--font); }
+  h1, h2, .ev .name { font-family:var(--head); }
   body { padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); min-height:100vh; }
   header { position:sticky; top:0; z-index:5; background:var(--bg); padding:14px 16px 10px;
     border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; }
   header h1 { font-size:20px; margin:0; flex:1; }
   header { flex-wrap:wrap; }
-  header > button:not(#toggle) { padding:8px 6px; min-width:42px; flex:1; font-size:15px; }
+  header > button:not(#toggle) { padding:8px 4px; min-width:42px; flex:1; font-size:15px; white-space:nowrap; }
   header h1 { flex-basis:100%; }
   header { gap:6px !important; } header h1 { font-size:19px !important; }
   #toggle { order:10; flex-basis:100%; padding:12px; font-size:17px; }
   button { font:inherit; border:0; border-radius:12px; padding:10px 14px; cursor:pointer;
     background:var(--card); color:var(--text); }
-  button.primary { background:var(--accent); color:#04263a; font-weight:700; }
+  button.primary { background:var(--accent); color:var(--onaccent); font-weight:700; }
   button.stop { background:var(--alert); color:#fff; font-weight:700; }
   #status { padding:8px 16px; color:var(--muted); font-size:14px; }
   #now { display:flex; flex-wrap:wrap; gap:6px; padding:0 16px 10px; min-height:40px; }
   .chip { background:var(--card); border:1px solid var(--accent); border-radius:999px;
     padding:4px 10px; font-size:14px; }
-  .chip.alert { border-color:var(--alert); background:#4c0519; }
+  .chip.alert { border-color:var(--alert); background:var(--alertbg); }
   #log { list-style:none; margin:0; padding:0 12px 100px; }
   .ev { background:var(--card); border-radius:14px; padding:12px 14px; margin:8px 0;
     border-left:6px solid var(--accent); }
@@ -49,7 +74,7 @@
   .bar { height:6px; background:var(--line); border-radius:4px; margin-top:6px; overflow:hidden; }
   .bar > i { display:block; height:100%; background:var(--accent); }
   .ev .heard { color:var(--muted); font-size:13px; margin-top:6px; }
-  .ev .transcript { margin-top:8px; padding:8px 10px; background:#0b1220; border-radius:10px; }
+  .ev .transcript { margin-top:8px; padding:8px 10px; background:var(--inset); border-radius:10px; }
   .ev .actions { margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; }
   .ev .actions button { padding:6px 12px; font-size:14px; background:var(--line); }
   .ev video { width:100%; margin-top:8px; border-radius:10px; background:#000; }
@@ -60,7 +85,7 @@
   dialog::backdrop { background:rgba(0,0,0,.6); }
   label { display:block; margin:10px 0 4px; font-size:14px; color:var(--muted); }
   input[type=text],input[type=password],select { width:100%; padding:10px; border-radius:10px;
-    border:1px solid var(--line); background:#0b1220; color:var(--text); font:inherit; }
+    border:1px solid var(--line); background:var(--inset); color:var(--text); font:inherit; }
   input[type=range] { width:100%; }
   .row { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
   .hint { color:var(--muted); font-size:14px; }
@@ -68,15 +93,15 @@
   #askVideo { width:100%; aspect-ratio:3/4; object-fit:cover; border-radius:12px; background:#000; transform:scaleX(-1); }
   #askOut { margin-top:10px; }
   #askOut .q { color:var(--muted); font-size:14px; }
-  #askOut .a { margin-top:6px; padding:10px; border-radius:10px; background:#0b1220; font-size:17px; white-space:pre-line; }
+  #askOut .a { margin-top:6px; padding:10px; border-radius:10px; background:var(--inset); font-size:17px; white-space:pre-line; }
   #askOut video { width:100%; margin-top:8px; border-radius:10px; }
   #carPanel { padding:0 16px 8px; }
-  .carwarn { background:#422006; border:1px solid var(--warn); border-radius:12px; padding:8px 10px; font-size:13px; }
+  .carwarn { background:var(--warnbg); border:1px solid var(--warn); border-radius:12px; padding:8px 10px; font-size:13px; }
   .stepbox { background:var(--card); border-radius:14px; padding:12px 14px; margin-top:8px; }
   .steplabel { color:var(--muted); font-size:13px; }
   .stepname { font-weight:700; font-size:18px; margin:2px 0 4px; }
-  .ev .means { margin-top:8px; padding:8px 10px; border-radius:10px; background:#0b1220; font-size:14px; }
-  .lvl-urgent { color:#fda4af; font-weight:700; } .lvl-check { color:#fcd34d; font-weight:700; } .lvl-info { color:#86efac; font-weight:700; }
+  .ev .means { margin-top:8px; padding:8px 10px; border-radius:10px; background:var(--inset); font-size:14px; }
+  .lvl-urgent { color:var(--alerttext); font-weight:700; } .lvl-check { color:#fcd34d; font-weight:700; } .lvl-info { color:#86efac; font-weight:700; }
   #reportBody p { margin:6px 0; } #reportBody h3 { margin:12px 0 4px; font-size:15px; }
   #profileList { list-style:none; padding:0; margin:12px 0 0; }
   #profileList li { display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--line); }
@@ -98,7 +123,7 @@
 </header>
 <button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">Install EverySound as an app</button>
 <div id="status" role="status">Tap Start. Each sound shows up as its own card.</div>
-<div id="awayBanner" hidden style="margin:8px 16px 0;padding:10px 12px;border-radius:12px;background:#1e3a5f;border:1px solid var(--accent)">
+<div id="awayBanner" hidden style="margin:8px 16px 0;padding:10px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--accent)">
   <strong id="awayText"></strong>
   <div class="row" style="justify-content:flex-start;margin-top:8px"><button id="awaySee" class="primary">See summary</button><button id="awayDismiss">Dismiss</button></div>
 </div>
@@ -107,7 +132,7 @@
   <button id="guideBtn" style="flex:1">Guide</button>
   <button id="feedbackBtn" style="flex:1">Feedback</button>
 </div>
-<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 21:30</div>
+<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 21:45</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
   <div class="stepbox">
@@ -132,6 +157,12 @@
     <label for="apiKey">Sign-Speak publishable key (s8k_pk_…)</label>
     <input id="apiKey" type="password" autocomplete="off" placeholder="s8k_pk_...">
     <div class="hint" style="margin-top:4px">No key yet? <a href="https://client.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accent)">Get one from Sign-Speak</a> (create a Publishable key).</div>
+    <label for="theme">Theme</label>
+    <select id="theme">
+      <option value="night">Night (dark blue)</option>
+      <option value="clear">Clear (white, high contrast, large text)</option>
+      <option value="now">Now (dark purple and amber)</option>
+    </select>
     <label for="avatar">ASL avatar</label>
     <select id="avatar">
       <option value="default-female">default-female</option>
@@ -179,7 +210,7 @@
     <div id="guideTopics" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0"></div>
     <video id="guideVideo" playsinline muted autoplay hidden style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:#000;transform:scaleX(-1)"></video>
     <div style="display:flex;gap:8px;margin-top:8px">
-      <input id="guideInput" type="text" placeholder="e.g. Too many cards" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0b1220;color:var(--text);font:16px system-ui">
+      <input id="guideInput" type="text" placeholder="e.g. Too many cards" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:16px system-ui">
       <button id="guideAskBtn" type="button" class="primary">Ask</button>
     </div>
     <div class="row">
@@ -224,7 +255,7 @@
       <option>Other</option>
     </select>
     <label for="fbText">What happened?</label>
-    <textarea id="fbText" rows="4" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0b1220;color:var(--text);font:16px system-ui" placeholder="Example: I dropped a spoon and it said cough."></textarea>
+    <textarea id="fbText" rows="4" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:16px system-ui" placeholder="Example: I dropped a spoon and it said cough."></textarea>
     <label><input id="fbCards" type="checkbox" checked> Include my last 5 sound cards (names and times only, no audio)</label>
     <div id="fbMsg" class="hint" role="status"></div>
     <div class="row">
@@ -286,6 +317,8 @@
 </dialog>
 
 <script>
+  // Apply the saved theme right away, before the sound model loads, so the screen doesn't flash.
+  try { const t = JSON.parse(localStorage.getItem("es_theme") || '"night"'); if (t !== "night") document.documentElement.setAttribute("data-theme", t); } catch {}
   // Chrome fires this when the app can be installed; we show our own button.
   let deferredInstall = null;
   window.addEventListener("beforeinstallprompt", e => {
@@ -325,6 +358,7 @@ const cfg = {
   autoSpeech: store.get("autoSpeech", true),
   vibrate: store.get("vibrate", true),
   hideSpeech: store.get("hideSpeech", false),
+  theme: store.get("theme", "night"),
   muted: store.get("muted", []),
 };
 
@@ -868,12 +902,12 @@ function guideAnswer(q) {
 }
 function guideSay(who, text, acts = []) {
   const chat = $("guideChat"), d = document.createElement("div");
-  d.style.cssText = who === "you" ? "margin:6px 0 6px 20%;padding:8px 10px;border-radius:10px;background:#1e3a5f" : "margin:6px 20% 6px 0;padding:8px 10px;border-radius:10px;background:#0b1220";
+  d.style.cssText = who === "you" ? "margin:6px 0 6px 20%;padding:8px 10px;border-radius:10px;background:var(--soft)" : "margin:6px 20% 6px 0;padding:8px 10px;border-radius:10px;background:var(--inset)";
   d.textContent = text;
   if (who === "guide") {
     const row = document.createElement("div"); row.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:6px";
     for (const a of acts) {
-      const b = document.createElement("button"); b.type = "button"; b.textContent = ACT[a][0]; b.style.cssText = "font-size:14px;padding:6px 10px;min-height:36px;background:var(--accent);color:#04263a";
+      const b = document.createElement("button"); b.type = "button"; b.textContent = ACT[a][0]; b.style.cssText = "font-size:14px;padding:6px 10px;min-height:36px;background:var(--accent);color:var(--onaccent)";
       b.onclick = () => { const r = ACT[a][1](); if (typeof r === "string") guideSay("guide", r); };
       row.append(b);
     }
@@ -1009,7 +1043,7 @@ function renderSummary() {
   if (!sum.rows.length) { body.textContent = sum.text; return; }
   sum.rows.forEach((r, i) => {
     const d = document.createElement("div");
-    d.style.cssText = "padding:8px 0;border-top:1px solid var(--line)" + (r.alert ? ";color:#fda4af" : "");
+    d.style.cssText = "padding:8px 0;border-top:1px solid var(--line)" + (r.alert ? ";color:var(--alerttext)" : "");
     d.textContent = sum.lines[i];
     body.append(d);
   });
@@ -1080,7 +1114,7 @@ $("fbCopy").onclick = () => navigator.clipboard?.writeText(feedbackText()).then(
 // "Name this sound": the user labels any card, and the app learns it from that moment.
 function nameThisSound(ev) {
   const box = document.createElement("div"); box.className = "actions";
-  box.innerHTML = '<input type="text" placeholder="What was it? e.g. Shaking a magazine" style="flex:1;min-width:0;padding:8px;border-radius:10px;border:1px solid var(--line);background:#0b1220;color:var(--text);font:16px system-ui"><button type="button">Save</button>';
+  box.innerHTML = '<input type="text" placeholder="What was it? e.g. Shaking a magazine" style="flex:1;min-width:0;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:16px system-ui"><button type="button">Save</button>';
   box.style.display = "flex"; box.style.gap = "8px";
   ev.el.append(box);
   const input = box.querySelector("input"); input.focus();
@@ -1667,7 +1701,17 @@ $("reportSign").onclick = async () => {
 
 $("teachBtn").onclick = () => { $("teachMsg").textContent = ""; renderProfiles(); $("teach").showModal(); };
 $("teachRec").onclick = teachRecord;
+function applyTheme(t) {
+  if (t === "night") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", t);
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = { night: "#0f172a", clear: "#ffffff", now: "#14111f" }[t] || "#0f172a";
+}
+applyTheme(cfg.theme);
+$("theme").onchange = e => applyTheme(e.target.value);   // live preview while choosing
+dlg.addEventListener("close", () => applyTheme(cfg.theme));   // Close without Save puts the old theme back
 $("settingsBtn").onclick = () => {
+  $("theme").value = cfg.theme;
   $("apiKey").value = cfg.apiKey; $("avatar").value = cfg.avatar;
   $("sens").value = levelFor(cfg.sens); showSens(levelFor(cfg.sens));
   $("autoSpeech").checked = cfg.autoSpeech; $("vibrate").checked = cfg.vibrate;
@@ -1693,6 +1737,7 @@ $("saveSettings").onclick = () => {
   cfg.avatar = $("avatar").value; cfg.sens = SENS[+$("sens").value - 1][0];
   cfg.autoSpeech = $("autoSpeech").checked; cfg.vibrate = $("vibrate").checked;
   cfg.hideSpeech = $("hideSpeech").checked;
+  cfg.theme = $("theme").value;
   for (const k of Object.keys(cfg)) store.set(k, cfg[k]);
 };
 toggleBtn.onclick = () => running ? stop() : start();
