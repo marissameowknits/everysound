@@ -23,7 +23,8 @@
     border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; }
   header h1 { font-size:20px; margin:0; flex:1; }
   header { flex-wrap:wrap; }
-  header > button:not(#toggle) { padding:8px 6px; min-width:42px; }
+  header > button:not(#toggle) { padding:8px 6px; min-width:42px; flex:1; font-size:15px; }
+  header h1 { flex-basis:100%; }
   header { gap:6px !important; } header h1 { font-size:19px !important; }
   #toggle { order:10; flex-basis:100%; padding:12px; font-size:17px; }
   button { font:inherit; border:0; border-radius:12px; padding:10px 14px; cursor:pointer;
@@ -42,7 +43,7 @@
   .ev.speech { border-left-color:var(--ok); }
   .ev.live { outline:2px dashed var(--line); }
   .ev .top { display:flex; align-items:center; gap:10px; }
-  .ev .icon { font-size:28px; width:36px; text-align:center; }
+  .ev .icon { display:none; }
   .ev .name { font-weight:700; font-size:18px; flex:1; }
   .ev .meta { color:var(--muted); font-size:13px; margin-top:2px; }
   .bar { height:6px; background:var(--line); border-radius:4px; margin-top:6px; overflow:hidden; }
@@ -89,24 +90,24 @@
 <div id="flash" aria-hidden="true"></div>
 <header>
   <h1>EverySound</h1>
-  <button id="askBtn" aria-label="Ask in ASL">🤟</button>
-  <button id="carBtn" aria-label="Car check mode" aria-pressed="false">🚗</button>
-  <button id="teachBtn" aria-label="My sounds">🎓</button>
-  <button id="settingsBtn" aria-label="Settings">⚙️</button>
+  <button id="askBtn">Ask in ASL</button>
+  <button id="carBtn" aria-pressed="false">Car</button>
+  <button id="teachBtn">Teach</button>
+  <button id="settingsBtn">Settings</button>
   <button id="toggle" class="primary">Start listening</button>
 </header>
-<button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">📲 Install EverySound as an app</button>
+<button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">Install EverySound as an app</button>
 <div id="status" role="status">Tap Start. Each sound shows up as its own card.</div>
 <div id="awayBanner" hidden style="margin:8px 16px 0;padding:10px 12px;border-radius:12px;background:#1e3a5f;border:1px solid var(--accent)">
   <strong id="awayText"></strong>
   <div class="row" style="justify-content:flex-start;margin-top:8px"><button id="awaySee" class="primary">See summary</button><button id="awayDismiss">Dismiss</button></div>
 </div>
 <div style="display:flex;gap:8px;padding:8px 16px 0">
-  <button id="summaryBtn" style="flex:1">📋 Summary</button>
-  <button id="guideBtn" style="flex:1">❓ Guide</button>
-  <button id="feedbackBtn" style="flex:1">💬 Feedback</button>
+  <button id="summaryBtn" style="flex:1">Summary</button>
+  <button id="guideBtn" style="flex:1">Guide</button>
+  <button id="feedbackBtn" style="flex:1">Feedback</button>
 </div>
-<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 15:45</div>
+<div style="padding:4px 16px 0;color:var(--muted);font-size:12px">Version 2026-12-18 21:30</div>
 <section id="carPanel" hidden>
   <div class="carwarn">Safety: run the engine outdoors or with the garage door open, keep hands, hair and the phone away from belts and the fan, and only test driving and braking with another driver at the wheel. This app points to possible causes, it doesn't diagnose. Have a mechanic confirm.</div>
   <div class="stepbox">
@@ -160,7 +161,7 @@
     <h2 id="tourTitle" style="margin:4px 0 8px"></h2>
     <div id="tourText" style="white-space:pre-line"></div>
     <div id="tourASL"></div>
-    <div class="row" style="justify-content:flex-start;margin-top:6px"><button id="tourSign" type="button">🤟 Show in ASL</button></div>
+    <div class="row" style="justify-content:flex-start;margin-top:6px"><button id="tourSign" type="button">Show in ASL</button></div>
     <div id="tourAct" class="row" style="justify-content:flex-start"></div>
     <div class="row" style="justify-content:space-between">
       <button id="tourSkip" type="button">Skip tour</button>
@@ -171,8 +172,8 @@
 
 <dialog id="guide">
   <form method="dialog" onsubmit="return false">
-    <div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;flex:1">❓ Guide</h2>
-      <button id="aslMode" type="button" aria-pressed="false" style="font-size:14px">🤟 ASL: Off</button></div>
+    <div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;flex:1">Guide</h2>
+      <button id="aslMode" type="button" aria-pressed="false" style="font-size:14px">ASL: Off</button></div>
     <p class="hint">Ask how to do something, or tell me what's wrong. You can type or sign. Turn on ASL to see every answer signed.</p>
     <div id="guideChat" style="max-height:45vh;overflow:auto"></div>
     <div id="guideTopics" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0"></div>
@@ -182,7 +183,7 @@
       <button id="guideAskBtn" type="button" class="primary">Ask</button>
     </div>
     <div class="row">
-      <button id="guideSign" type="button">🤟 Sign it</button>
+      <button id="guideSign" type="button">Sign it</button>
       <button id="guideTour" type="button">Replay tour</button>
       <button id="guideClose" type="button">Close</button>
     </div>
@@ -193,7 +194,7 @@
 
 <dialog id="summary">
   <form method="dialog">
-    <h2 style="margin-top:0">📋 What happened</h2>
+    <h2 style="margin-top:0">What happened</h2>
     <label for="sumRange">Time</label>
     <select id="sumRange">
       <option value="15">Last 15 minutes</option>
@@ -212,7 +213,7 @@
 
 <dialog id="feedback">
   <form method="dialog">
-    <h2 style="margin-top:0">💬 Feedback</h2>
+    <h2 style="margin-top:0">Feedback</h2>
     <p class="hint">Report a wrong sound, a glitch, or an idea. It opens a public report on GitHub (free account needed), so leave out personal details.</p>
     <label for="fbType">Type</label>
     <select id="fbType">
@@ -330,106 +331,106 @@ const cfg = {
 // ---------- sound categories: icon + priority ----------
 const ALERT = /alarm|siren|smoke|fire|buzzer|baby cry|infant cry|crying|scream|glass|shatter|gunshot|explosion|beep|bleep|honk|car horn|air horn/i;
 const ICONS = [
-  [/speech|conversation|narration|talk/i, "🗣️"], [/baby|infant/i, "👶"], [/cry|sob/i, "😢"],
-  [/laugh/i, "😂"], [/shout|yell|scream/i, "📢"], [/dog|bark|howl/i, "🐕"], [/cat|meow|purr/i, "🐈"],
-  [/bird|chirp|tweet/i, "🐦"], [/doorbell|ding-dong/i, "🔔"], [/knock/i, "🚪"], [/door/i, "🚪"],
-  [/smoke|fire alarm/i, "🔥"], [/alarm|siren|buzzer/i, "🚨"], [/telephone|ringtone|phone/i, "📱"],
-  [/car|vehicle|engine|motor|truck/i, "🚗"], [/horn/i, "📯"], [/music|singing|song|guitar|piano|drum/i, "🎵"],
-  [/water|tap|faucet|sink|drip|rain/i, "💧"], [/microwave|blender|dishes|cutlery|kitchen/i, "🍳"],
-  [/clap|applause/i, "👏"], [/footsteps|walk/i, "👣"], [/cough|sneeze/i, "🤧"], [/glass|shatter/i, "💥"],
-  [/beep|bleep|ding|chime|bell/i, "🔔"], [/wind/i, "🌬️"], [/typing|keyboard/i, "⌨️"],
+  [/speech|conversation|narration|talk/i, ""], [/baby|infant/i, ""], [/cry|sob/i, ""],
+  [/laugh/i, ""], [/shout|yell|scream/i, ""], [/dog|bark|howl/i, ""], [/cat|meow|purr/i, ""],
+  [/bird|chirp|tweet/i, ""], [/doorbell|ding-dong/i, ""], [/knock/i, ""], [/door/i, ""],
+  [/smoke|fire alarm/i, ""], [/alarm|siren|buzzer/i, ""], [/telephone|ringtone|phone/i, ""],
+  [/car|vehicle|engine|motor|truck/i, ""], [/horn/i, ""], [/music|singing|song|guitar|piano|drum/i, ""],
+  [/water|tap|faucet|sink|drip|rain/i, ""], [/microwave|blender|dishes|cutlery|kitchen/i, ""],
+  [/clap|applause/i, ""], [/footsteps|walk/i, ""], [/cough|sneeze/i, ""], [/glass|shatter/i, ""],
+  [/beep|bleep|ding|chime|bell/i, ""], [/wind/i, ""], [/typing|keyboard/i, ""],
 ];
 // Everyday names: several raw model labels that describe one real event are grouped
 // into one card (a drop can sound like "Thump", "Clatter" and "Bang" at once).
 // [pattern on raw label, card title, icon, is alert]
 const FRIENDLY = [
-  [/^(thump, thud|thunk|clunk|bang|clatter|plop|bouncing|whack, thwack)$/i, "Something dropped or fell", "⬇️", false],
-  [/^(smash, crash|breaking|shatter|glass|crack)$/i, "Something broke", "💥", true],
-  [/^(chink, clink|clang|coin \(dropping\))$/i, "Metal or glass clink (keys, coins, utensil)", "🔑", false],
-  [/^keys jangling$/i, "Keys jangling", "🔑", false],
-  [/^(throbbing|heart sounds, heartbeat|heart murmur|thump|bass drum|boom)$/i, "Thumping or low pulsing (footsteps, bumping or bass)", "📦", false],
-  [/^(scratch|scratching \(performance technique\)|scrape|rub|squish|sanding|filing \(rasp\))$/i, "Scratching or rubbing", "🖐️", false],
-  [/^(dishes, pots, and pans|cutlery, silverware)$/i, "Dishes or utensils", "🍽️", false],
-  [/^(chewing, mastication|biting|crunch|gulp|slurp|gargling)$/i, "Someone eating or chewing", "😋", false],
-  [/^(television|radio)$/i, "TV or radio", "📺", false],
-  [/^cough$/i, "Someone coughed", "😷", false],
-  [/^throat clearing$/i, "Someone cleared their throat", "😷", false],
-  [/^sneeze$/i, "Someone sneezed", "🤧", false],
-  [/^(sniff|snort)$/i, "Someone sniffed", "👃", false],
-  [/^(burping, eructation|hiccup)$/i, "Burp or hiccup", "😮", false],
-  [/^(gasp|sigh|groan|grunt)$/i, "Gasp, sigh or groan", "😮‍💨", false],
-  [/^snoring$/i, "Someone snoring", "😴", false],
-  [/^(laughter|giggle|chuckle, chortle|belly laugh|baby laughter)$/i, "Someone laughing", "😂", false],
-  [/^(crying, sobbing|whimper)$/i, "Someone crying", "😢", false],
-  [/^(baby cry, infant cry)$/i, "Baby crying", "👶", true],
-  [/^(shout|yell|screaming|children shouting)$/i, "Someone shouting", "📢", true],
-  [/^(whistling)$/i, "Someone whistling", "😗", false],
-  [/^(clapping|applause|finger snapping|hands|slap, smack)$/i, "Clapping or snapping", "👏", false],
-  [/^(knock)$/i, "Knock on a door", "🚪", false],
-  [/^(tap)$/i, "Tapping", "👆", false],
-  [/^(doorbell|ding-dong)$/i, "Doorbell", "🔔", false],
-  [/^(slam)$/i, "Door slammed", "🚪", false],
-  [/^(door|sliding door)$/i, "Door opened or closed", "🚪", false],
-  [/^(cupboard open or close|drawer open or close)$/i, "Cabinet or drawer", "🗄️", false],
-  [/^(footsteps|walk, footsteps|run|shuffle)$/i, "Footsteps", "👣", false],
-  [/^(zipper \(clothing\)|zipper)$/i, "Zipper", "🧥", false],
-  [/^(paper rustling|crumpling, crinkling|rustle)$/i, "Paper or plastic rustling", "📄", false],
-  [/^(typing|computer keyboard|typewriter)$/i, "Typing", "⌨️", false],
-  [/^(writing)$/i, "Writing", "✍️", false],
-  [/^(water tap, faucet|sink \(filling or washing\)|bathtub \(filling or washing\))$/i, "Water running", "🚰", false],
-  [/^(toilet flush)$/i, "Toilet flushed", "🚽", false],
-  [/^(pour|liquid|splash, splatter|drip|fill \(with liquid\)|trickle, dribble)$/i, "Liquid pouring or spilling", "💧", false],
-  [/^(kettle whistle)$/i, "Kettle whistling", "🫖", true],
-  [/^(microwave oven)$/i, "Microwave", "🍳", false],
-  [/^(blender|food processor)$/i, "Blender", "🍹", false],
-  [/^(frying \(food\)|sizzle)$/i, "Food frying", "🍳", false],
-  [/^(chopping \(food\))$/i, "Chopping food", "🔪", false],
-  [/^(vacuum cleaner)$/i, "Vacuum cleaner", "🧹", false],
-  [/^(hair dryer)$/i, "Hair dryer", "💨", false],
-  [/^(electric toothbrush|toothbrush)$/i, "Toothbrush", "🪥", false],
-  [/^(telephone bell ringing|ringtone|telephone)$/i, "Phone ringing", "📱", true],
-  [/^(alarm clock)$/i, "Alarm clock", "⏰", true],
-  [/^(smoke detector, smoke alarm|fire alarm)$/i, "Smoke or fire alarm", "🔥", true],
-  [/^(beep, bleep|ding|chime)$/i, "Beep or chime (appliance, timer)", "🔔", false],
-  [/^(bark|yip|bow-wow|growling)$/i, "Dog barking", "🐕", false],
-  [/^(whimper \(dog\)|howl)$/i, "Dog whining or howling", "🐕", false],
-  [/^(meow|purr|hiss|caterwaul)$/i, "Cat sound", "🐈", false],
-  [/^(car alarm|siren|police car \(siren\)|ambulance \(siren\)|fire engine, fire truck \(siren\))$/i, "Siren or car alarm", "🚨", true],
-  [/^(vehicle horn, car horn, honking|air horn, truck horn)$/i, "Car horn", "📯", true],
+  [/^(thump, thud|thunk|clunk|bang|clatter|plop|bouncing|whack, thwack)$/i, "Something dropped or fell", "", false],
+  [/^(smash, crash|breaking|shatter|glass|crack)$/i, "Something broke", "", true],
+  [/^(chink, clink|clang|coin \(dropping\))$/i, "Metal or glass clink (keys, coins, utensil)", "", false],
+  [/^keys jangling$/i, "Keys jangling", "", false],
+  [/^(throbbing|heart sounds, heartbeat|heart murmur|thump|bass drum|boom)$/i, "Thumping or low pulsing (footsteps, bumping or bass)", "", false],
+  [/^(scratch|scratching \(performance technique\)|scrape|rub|squish|sanding|filing \(rasp\))$/i, "Scratching or rubbing", "", false],
+  [/^(dishes, pots, and pans|cutlery, silverware)$/i, "Dishes or utensils", "", false],
+  [/^(chewing, mastication|biting|crunch|gulp|slurp|gargling)$/i, "Someone eating or chewing", "", false],
+  [/^(television|radio)$/i, "TV or radio", "", false],
+  [/^cough$/i, "Someone coughed", "", false],
+  [/^throat clearing$/i, "Someone cleared their throat", "", false],
+  [/^sneeze$/i, "Someone sneezed", "", false],
+  [/^(sniff|snort)$/i, "Someone sniffed", "", false],
+  [/^(burping, eructation|hiccup)$/i, "Burp or hiccup", "", false],
+  [/^(gasp|sigh|groan|grunt)$/i, "Gasp, sigh or groan", "", false],
+  [/^snoring$/i, "Someone snoring", "", false],
+  [/^(laughter|giggle|chuckle, chortle|belly laugh|baby laughter)$/i, "Someone laughing", "", false],
+  [/^(crying, sobbing|whimper)$/i, "Someone crying", "", false],
+  [/^(baby cry, infant cry)$/i, "Baby crying", "", true],
+  [/^(shout|yell|screaming|children shouting)$/i, "Someone shouting", "", true],
+  [/^(whistling)$/i, "Someone whistling", "", false],
+  [/^(clapping|applause|finger snapping|hands|slap, smack)$/i, "Clapping or snapping", "", false],
+  [/^(knock)$/i, "Knock on a door", "", false],
+  [/^(tap)$/i, "Tapping", "", false],
+  [/^(doorbell|ding-dong)$/i, "Doorbell", "", false],
+  [/^(slam)$/i, "Door slammed", "", false],
+  [/^(door|sliding door)$/i, "Door opened or closed", "", false],
+  [/^(cupboard open or close|drawer open or close)$/i, "Cabinet or drawer", "", false],
+  [/^(footsteps|walk, footsteps|run|shuffle)$/i, "Footsteps", "", false],
+  [/^(zipper \(clothing\)|zipper)$/i, "Zipper", "", false],
+  [/^(paper rustling|crumpling, crinkling|rustle)$/i, "Paper or plastic rustling", "", false],
+  [/^(typing|computer keyboard|typewriter)$/i, "Typing", "", false],
+  [/^(writing)$/i, "Writing", "", false],
+  [/^(water tap, faucet|sink \(filling or washing\)|bathtub \(filling or washing\))$/i, "Water running", "", false],
+  [/^(toilet flush)$/i, "Toilet flushed", "", false],
+  [/^(pour|liquid|splash, splatter|drip|fill \(with liquid\)|trickle, dribble)$/i, "Liquid pouring or spilling", "", false],
+  [/^(kettle whistle)$/i, "Kettle whistling", "", true],
+  [/^(microwave oven)$/i, "Microwave", "", false],
+  [/^(blender|food processor)$/i, "Blender", "", false],
+  [/^(frying \(food\)|sizzle)$/i, "Food frying", "", false],
+  [/^(chopping \(food\))$/i, "Chopping food", "", false],
+  [/^(vacuum cleaner)$/i, "Vacuum cleaner", "", false],
+  [/^(hair dryer)$/i, "Hair dryer", "", false],
+  [/^(electric toothbrush|toothbrush)$/i, "Toothbrush", "", false],
+  [/^(telephone bell ringing|ringtone|telephone)$/i, "Phone ringing", "", true],
+  [/^(alarm clock)$/i, "Alarm clock", "", true],
+  [/^(smoke detector, smoke alarm|fire alarm)$/i, "Smoke or fire alarm", "", true],
+  [/^(beep, bleep|ding|chime)$/i, "Beep or chime (appliance, timer)", "", false],
+  [/^(bark|yip|bow-wow|growling)$/i, "Dog barking", "", false],
+  [/^(whimper \(dog\)|howl)$/i, "Dog whining or howling", "", false],
+  [/^(meow|purr|hiss|caterwaul)$/i, "Cat sound", "", false],
+  [/^(car alarm|siren|police car \(siren\)|ambulance \(siren\)|fire engine, fire truck \(siren\))$/i, "Siren or car alarm", "", true],
+  [/^(vehicle horn, car horn, honking|air horn, truck horn)$/i, "Car horn", "", true],
 ];
 // ---------- Car check mode ----------
 // [raw label pattern, card title, icon, level, what it commonly means]
 const CAR = [
-  [/^(engine knocking)$/i, "Engine knocking or pinging", "⚠️", "urgent",
+  [/^(engine knocking)$/i, "Engine knocking or pinging", "", "urgent",
    "Often low-octane fuel or carbon buildup. A deep knock that gets louder with revving can mean worn engine bearings: stop driving and see a mechanic."],
-  [/^(tire squeal|skidding)$/i, "Tire squeal", "🛞", "check",
+  [/^(tire squeal|skidding)$/i, "Tire squeal", "", "check",
    "Hard turns or braking, low tire pressure, or alignment problems."],
-  [/^(squeal|squeak)$/i, "Squeal or squeak", "🔊", "check",
+  [/^(squeal|squeak)$/i, "Squeal or squeak", "", "check",
    "When braking: brake pad wear indicators. At startup, when turning or with the AC on: a loose or worn drive belt."],
-  [/^(creak)$/i, "Creaking", "🔊", "check",
+  [/^(creak)$/i, "Creaking", "", "check",
    "Over bumps or when turning: worn suspension bushings, ball joints or struts."],
-  [/^(grind|grinding|sanding|scrape|scraping|rub)$/i, "Grinding or scraping", "⚠️", "urgent",
+  [/^(grind|grinding|sanding|scrape|scraping|rub)$/i, "Grinding or scraping", "", "urgent",
    "When braking: pads may be worn down to metal, which damages the rotors. When shifting: clutch or transmission problems."],
-  [/^(rattle|rattle \(instrument\)|clatter)$/i, "Rattling", "🔩", "check",
+  [/^(rattle|rattle \(instrument\)|clatter)$/i, "Rattling", "", "check",
    "Under the car: a loose heat shield or exhaust part. From the engine at idle: possibly low oil or a timing chain."],
-  [/^(clicking|tick|tick-tock|ratchet, pawl)$/i, "Clicking or ticking", "⏱️", "check",
+  [/^(clicking|tick|tick-tock|ratchet, pawl)$/i, "Clicking or ticking", "", "check",
    "From the engine, speeding up with revs: low oil or noisy valve lifters (check the oil). When turning: a worn CV joint. Fast clicks when starting that fail to start the car: a weak battery."],
-  [/^(hiss|steam|sizzle)$/i, "Hissing", "💨", "urgent",
+  [/^(hiss|steam|sizzle)$/i, "Hissing", "", "urgent",
    "A vacuum leak, or coolant leaking onto hot parts. Watch the temperature gauge and don't open a hot radiator cap."],
-  [/^(whir|whine|hum|buzz|mechanical fan)$/i, "Whining, humming or whirring", "〰️", "check",
+  [/^(whir|whine|hum|buzz|mechanical fan)$/i, "Whining, humming or whirring", "", "check",
    "Gets louder with speed: wheel bearing or tires. Gets louder with revs or when turning the wheel: power steering pump, alternator or a pulley."],
-  [/^(rumble|roar)$/i, "Rumbling or roaring", "🔊", "check",
+  [/^(rumble|roar)$/i, "Rumbling or roaring", "", "check",
    "Gets louder when accelerating: an exhaust leak or worn muffler. Gets louder with speed: tires or wheel bearings."],
-  [/^(bang|explosion|burst, pop|pop|backfire)$/i, "Popping or backfire", "💥", "check",
+  [/^(bang|explosion|burst, pop|pop|backfire)$/i, "Popping or backfire", "", "check",
    "Ignition or fuel mixture problems, or an exhaust leak."],
-  [/^(gears|pulleys|mechanisms)$/i, "Mechanical noise (gears or pulleys)", "⚙️", "check",
+  [/^(gears|pulleys|mechanisms)$/i, "Mechanical noise (gears or pulleys)", "", "check",
    "Can come from belt pulleys, the alternator or the transmission. Note which step it happens in."],
-  [/^(engine starting)$/i, "Engine starting", "🔑", "info", "Normal sound of the starter."],
+  [/^(engine starting)$/i, "Engine starting", "", "info", "Normal sound of the starter."],
   [/^(idling|engine|medium engine \(mid frequency\)|light engine \(high frequency\)|heavy engine \(low frequency\)|car|vehicle)$/i,
-   "Engine running", "🚗", "info", "Normal engine sound. Shown so other sounds can be compared to it."],
-  [/^(accelerating, revving, vroom)$/i, "Engine revving", "🚗", "info", "Normal revving."],
-  [/^(vehicle horn, car horn, honking)$/i, "Horn", "📯", "info", "Horn works."],
-  [/^(beep, bleep|ding|chime)$/i, "Dashboard chime or warning beep", "🔔", "check",
+   "Engine running", "", "info", "Normal engine sound. Shown so other sounds can be compared to it."],
+  [/^(accelerating, revving, vroom)$/i, "Engine revving", "", "info", "Normal revving."],
+  [/^(vehicle horn, car horn, honking)$/i, "Horn", "", "info", "Horn works."],
+  [/^(beep, bleep|ding|chime)$/i, "Dashboard chime or warning beep", "", "check",
    "Check the dashboard for a warning light, door ajar, seatbelt or key reminder."],
 ];
 const CAR_STEPS = [
@@ -455,7 +456,7 @@ function friendlyFor(raw) {
   return { key: raw, icon: iconFor(raw), alert: ALERT.test(raw) };
 }
 const IGNORE =/^(silence|inside, small room|inside, large room|outside, urban|outside, rural)$/i;
-const iconFor = n => (ICONS.find(([re]) => re.test(n)) || [, "🔊"])[1];
+const iconFor = n => (ICONS.find(([re]) => re.test(n)) || [, ""])[1];
 const isSpeech = n => /^speech$|conversation|narration/i.test(n);
 
 // ---------- DOM ----------
@@ -696,7 +697,7 @@ function impactOrCough(ev) {
     : `Gradual build-up (${why}): looks like a cough, not an object.`;
   if (verdict !== ev.name) {
     ev.relabeledFrom = ev.name; ev.name = verdict;
-    ev.icon = verdict === DROP ? "⬇️" : "😷";
+    ev.icon = verdict === DROP ? "" : "";
     ev.el.querySelector(".name").textContent = verdict;
     ev.el.querySelector(".icon").textContent = ev.icon;
   }
@@ -737,7 +738,7 @@ function specificName(ev) {
   if (taught.length) {
     let best = null, bs = 0;
     for (const pr of taught) { const c = cosine(v, pr.vec); if (c > bs) { bs = c; best = pr; } }
-    if (best && bs >= 0.75) { ev.taught = { name: best.name, sure: Math.round(bs * 100) }; return { name: best.name, icon: "🎓", why: "Matches your taught sound." }; }
+    if (best && bs >= 0.75) { ev.taught = { name: best.name, sure: Math.round(bs * 100) }; return { name: best.name, icon: "", why: "Matches your taught sound." }; }
   }
   const cand = Object.entries(v).filter(([k]) => !VOICE.test(k)).sort((a, b) => b[1] - a[1]);
   if (cand.length && cand[0][1] >= 0.06) {
@@ -760,16 +761,16 @@ function specificName(ev) {
   const mean = levels.reduce((a, b) => a + b, 0) / (levels.length || 1);
   const choppy = levels.length > 2 && Math.sqrt(levels.reduce((a, b) => a + (b - mean) ** 2, 0) / levels.length) / mean > 0.5;
   const why = `Sound is ${centroid > 2500 ? "bright and hissy" : centroid > 1200 ? "mid-pitched" : "low and dull"}${choppy ? " and choppy" : " and steady"}.`;
-  if (centroid > 2500) return { name: choppy ? "Papery rustling or flapping (like paper or fabric)" : "Hissing or air noise", icon: choppy ? "📄" : "💨", why };
-  if (centroid > 1200) return { name: choppy ? "Handling, rubbing or shuffling something" : "Steady mid-pitched noise (fan, water or motor)", icon: choppy ? "🖐️" : "〰️", why };
-  return { name: choppy ? "Thumping or bumping" : "Low rumble or hum", icon: choppy ? "📦" : "〰️", why };
+  if (centroid > 2500) return { name: choppy ? "Papery rustling or flapping (like paper or fabric)" : "Hissing or air noise", icon: choppy ? "" : "", why };
+  if (centroid > 1200) return { name: choppy ? "Handling, rubbing or shuffling something" : "Steady mid-pitched noise (fan, water or motor)", icon: choppy ? "" : "", why };
+  return { name: choppy ? "Thumping or bumping" : "Low rumble or hum", icon: choppy ? "" : "", why };
 }
 
 const SPEECH_TV = /^(speech|conversation|narration, monologue|male speech, man speaking|female speech, woman speaking|child speech, kid speaking|babbling|chatter|tv or radio|television|radio|crowd|hubbub, speech noise, speech babble)$/i;
 function isMuted(key) { return (cfg.hideSpeech && SPEECH_TV.test(key)) || cfg.muted.includes(key); }
 function renderMuted() {
   const ul = $("mutedList"); ul.innerHTML = "";
-  if (!cfg.muted.length) { ul.textContent = "None. Tap 🔇 on a card to ignore that sound."; return; }
+  if (!cfg.muted.length) { ul.textContent = "None. Tap Ignore on a card to ignore that sound."; return; }
   cfg.muted.forEach((k, i) => {
     const li = document.createElement("li"); li.style.cssText = "display:flex;gap:8px;align-items:center;padding:4px 0";
     const t = document.createElement("span"); t.style.flex = "1"; t.textContent = k;
@@ -786,18 +787,18 @@ const ACT = {
   settings:["Open Settings", () => { closeGuideAll(); $("settingsBtn").click(); }],
   less:    ["Make it less sensitive", () => setSens(+1)],
   more:    ["Make it more sensitive", () => setSens(-1)],
-  hideTV:  ["Ignore speech and TV", () => { cfg.hideSpeech = true; store.set("hideSpeech", true); return "Done. Speech and TV are now ignored. Turn it off in ⚙️ Settings."; }],
+  hideTV:  ["Ignore speech and TV", () => { cfg.hideSpeech = true; store.set("hideSpeech", true); return "Done. Speech and TV are now ignored. Turn it off in Settings."; }],
   showTV:  ["Show speech again", () => { cfg.hideSpeech = false; store.set("hideSpeech", false); return "Done. Speech and TV cards are back."; }],
-  teach:   ["Open My sounds 🎓", () => { closeGuideAll(); $("teachBtn").click(); }],
-  car:     ["Start car check 🚗", () => { closeGuideAll(); if (!carMode) $("carBtn").click(); }],
-  ask:     ["Open Ask in ASL 🤟", () => { closeGuideAll(); $("askBtn").click(); }],
-  summary: ["Open Summary 📋", () => { closeGuideAll(); openSummary(); }],
-  feedback:["Send feedback 💬", () => { closeGuideAll(); $("feedbackBtn").click(); }],
+  teach:   ["Open Teach", () => { closeGuideAll(); $("teachBtn").click(); }],
+  car:     ["Start car check ", () => { closeGuideAll(); if (!carMode) $("carBtn").click(); }],
+  ask:     ["Open Ask in ASL ", () => { closeGuideAll(); $("askBtn").click(); }],
+  summary: ["Open Summary ", () => { closeGuideAll(); openSummary(); }],
+  feedback:["Send feedback ", () => { closeGuideAll(); $("feedbackBtn").click(); }],
   vibOn:   ["Turn on vibration", () => { cfg.vibrate = true; store.set("vibrate", true); return "Done. Vibration and flash are on."; }],
   capOn:   ["Turn on captions", () => { cfg.autoSpeech = true; store.set("autoSpeech", true); return "Done. Speech will be captioned automatically."; }],
   capOff:  ["Turn off captions", () => { cfg.autoSpeech = false; store.set("autoSpeech", false); return "Done. Speech won't be sent for captions unless you tap Transcribe."; }],
-  ssKey:   ["Get a Sign-Speak key ↗", () => { window.open("https://client.sign-speak.com", "_blank", "noopener"); return "Opened the Sign-Speak dashboard. Go to API keys, create a Publishable key, copy it, and paste it in ⚙️ Settings."; }],
-  ssSite:  ["About Sign-Speak ↗", () => { window.open("https://www.sign-speak.com", "_blank", "noopener"); }],
+  ssKey:   ["Get a Sign-Speak key", () => { window.open("https://client.sign-speak.com", "_blank", "noopener"); return "Opened the Sign-Speak dashboard. Go to API keys, create a Publishable key, copy it, and paste it in Settings."; }],
+  ssSite:  ["About Sign-Speak", () => { window.open("https://www.sign-speak.com", "_blank", "noopener"); }],
   testVib: ["Feel the doorbell pattern", () => { if (navigator.vibrate) { navigator.vibrate([200, 150, 200]); return "That was the doorbell: short-short."; } return "This phone doesn't allow web apps to vibrate (iPhones don't)."; }],
 };
 // ASL videos for guide and tour text, cached so the same answer isn't paid for twice.
@@ -818,7 +819,7 @@ function aslPlayer(url) {
 // Keep signed text short and plain: drop emoji, keep the first 2 sentences.
 const aslText = t => t.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, "").replace(/\s+/g, " ").split(/(?<=\.)\s/).slice(0, 2).join(" ").trim();
 let aslMode = store.get("guideASL", false);
-function showAslMode() { const b = $("aslMode"); b.textContent = aslMode ? "🤟 ASL: On" : "🤟 ASL: Off"; b.setAttribute("aria-pressed", aslMode); b.style.background = aslMode ? "var(--accent)" : ""; b.style.color = aslMode ? "#04263a" : ""; }
+function showAslMode() { const b = $("aslMode"); b.textContent = aslMode ? "ASL: On" : "ASL: Off"; b.setAttribute("aria-pressed", aslMode); b.style.background = aslMode ? "var(--accent)" : ""; b.style.color = aslMode ? "#04263a" : ""; }
 
 function setSens(dir) {   // dir +1 = less sensitive, -1 = more
   const i = SENS.findIndex(([v]) => v === cfg.sens), j = Math.min(4, Math.max(0, (i < 0 ? 2 : i) - dir));
@@ -830,20 +831,20 @@ const HELP = [
   [/how.*(use|work|start)|get(ting)? started|begin|first time|new|help me/, "Tap the blue Start listening button and allow the microphone. Each sound in the room then shows up as its own card, newest on top. Keep the app open and the screen on while you want it listening.", ["start"]],
   [/microphone|mic|permission|could not start|won.?t start|not listening/, "The app needs microphone permission. In Chrome: ⋮ → Settings → Site settings → Microphone, and allow marissameowknits.github.io. Then close and reopen EverySound and tap Start listening.", ["start"]],
   [/what is sign.?speak|who.*sign.?speak|about sign.?speak|powered/, "Sign-Speak makes the AI behind EverySound's captions, sign reading (IRIS 5) and ASL avatar videos. Sound detection itself runs on your phone.", ["ssSite", "ssKey"]],
-  [/key|sign.?speak|caption.*(not|no)|asl.*(not|fail)|video.*fail|failed/, "Captions and ASL videos need a Sign-Speak publishable key (starts with s8k_pk_). Paste it in ⚙️ Settings and tap Save. Sound cards work without a key.", ["ssKey", "settings"]],
+  [/key|sign.?speak|caption.*(not|no)|asl.*(not|fail)|video.*fail|failed/, "Captions and ASL videos need a Sign-Speak publishable key (starts with s8k_pk_). Paste it in Settings and tap Save. Sound cards work without a key.", ["ssKey", "settings"]],
+  [/unclear|question mark|maybe/, "Unclear means the model wasn't very sure (under 40%). The card shows its best guess as \"maybe\". Tap Name this sound to tell the app what it really was.", []],
   [/read.*card|card.*mean|what.*mean|percent|%|heard as|peak|the bar/, "Each card is one sound. The title is the everyday name. \"Heard as\" shows what the sound model heard and how sure it was. \"Could also be\" lists close second guesses. The bar shows how sure it was at the loudest moment.", []],
-  [/unclear|❔|question mark|maybe/, "❔ Unclear means the model wasn't very sure (under 40%). The card shows its best guess as \"maybe\". Tap ✏️ Name this sound to tell the app what it really was.", []],
-  [/wrong|mistake|incorrect|not right|mislabel|called it|said.*(cough|speech)/, "Tap ✏️ Name this sound on the card and type what it really was. The app learns it and uses your name next time. You can also send it as feedback so we can fix it for everyone.", ["feedback"]],
-  [/too many|too much|annoying|spam|every little|too sensitive|noisy/, "You can make it less sensitive, so only clear sounds get cards. You can also tap 🔇 Ignore on any card you don't care about.", ["less", "hideTV"]],
-  [/miss|didn.?t (catch|hear|notice|pick)|not (catch|detect|pick)|quiet|faint|soft/, "You can make it more sensitive so quieter sounds get cards. Keep the phone close to where sounds happen. For one specific sound, teach it in 🎓 My sounds.", ["more", "teach"]],
+  [/wrong|mistake|incorrect|not right|mislabel|called it|said.*(cough|speech)/, "Tap Name this sound on the card and type what it really was. The app learns it and uses your name next time. You can also send it as feedback so we can fix it for everyone.", ["feedback"]],
+  [/too many|too much|annoying|spam|every little|too sensitive|noisy/, "You can make it less sensitive, so only clear sounds get cards. You can also tap Ignore on any card you don't care about.", ["less", "hideTV"]],
+  [/miss|didn.?t (catch|hear|notice|pick)|not (catch|detect|pick)|quiet|faint|soft/, "You can make it more sensitive so quieter sounds get cards. Keep the phone close to where sounds happen. For one specific sound, teach it with the Teach button.", ["more", "teach"]],
   [/tv|television|speech|talk|voice|people talking/, "If speech or the TV takes over, turn on Ignore speech and TV. Speech gets no cards, and the app listens harder for other sounds while it plays.", ["hideTV", "showTV"]],
-  [/ignore|mute|hide|don.?t care|unignore|stop ignoring|undo/, "Tap 🔇 Ignore on a card to stop seeing that sound. To undo, open ⚙️ Settings, find Ignored sounds, and tap Stop ignoring.", ["settings"]],
-  [/teach|learn|my own|custom|microwave|dryer|washer|oven|beep|appliance|cat|meow|baby|my (dog|cat|baby)/, "Teach the app your own sounds in 🎓 My sounds: type a name, tap Record, and make the sound a few times. Beeps are learned by pitch and pattern, other sounds by how they sound. You can also tap ✏️ Name this sound on any card.", ["teach"]],
-  [/vibrat|buzz|pattern|feel/, "Each important sound has its own vibration pattern, like short-short for the doorbell and three long buzzes for an alarm. See them all in ⚙️ Settings under Vibration patterns. iPhones don't let web apps vibrate; they flash instead.", ["vibOn", "testVib"]],
+  [/ignore|mute|hide|don.?t care|unignore|stop ignoring|undo/, "Tap Ignore on a card to stop seeing that sound. To undo, open Settings, find Ignored sounds, and tap Stop ignoring.", ["settings"]],
+  [/teach|learn|my own|custom|microwave|dryer|washer|oven|beep|appliance|cat|meow|baby|my (dog|cat|baby)/, "Teach the app your own sounds with the Teach button: type a name, tap Record, and make the sound a few times. Beeps are learned by pitch and pattern, other sounds by how they sound. You can also tap Name this sound on any card.", ["teach"]],
+  [/vibrat|buzz|pattern|feel/, "Each important sound has its own vibration pattern, like short-short for the doorbell and three long buzzes for an alarm. See them all in Settings under Vibration patterns. iPhones don't let web apps vibrate; they flash instead.", ["vibOn", "testVib"]],
   [/flash|light|screen.*(red|blink)/, "Alerts like alarms and a baby crying flash the screen red. This is on when vibration is on.", ["vibOn"]],
-  [/summary|away|what happened|while i|missed|history|earlier/, "📋 Summary shows what happened in a time window, grouped with counts and times, and can play in ASL. If you don't touch the phone for 5 minutes, your next tap offers a While you were away summary.", ["summary"]],
-  [/car|engine|mechanic|brake|vehicle/, "🚗 Car check walks you through 8 steps (start, idle, rev, turn the wheel, brake) and lists each mechanical sound with what it could mean, plus a report for a mechanic. Run the engine outdoors and have someone else drive for the driving steps.", ["car"]],
-  [/ask in asl|sign (to|a question)|🤟|camera/, "🤟 Ask in ASL lets you sign a question like WHAT THAT? or SOMEONE KNOCK? to the camera. Sign-Speak reads it, and the app answers in text and ASL.", ["ask"]],
+  [/summary|away|what happened|while i|missed|history|earlier/, "Summary shows what happened in a time window, grouped with counts and times, and can play in ASL. If you don't touch the phone for 5 minutes, your next tap offers a While you were away summary.", ["summary"]],
+  [/car|engine|mechanic|brake|vehicle/, "Car check walks you through 8 steps (start, idle, rev, turn the wheel, brake) and lists each mechanical sound with what it could mean, plus a report for a mechanic. Run the engine outdoors and have someone else drive for the driving steps.", ["car"]],
+  [/ask in asl|sign (to|a question)|camera/, "Ask in ASL lets you sign a question like WHAT THAT? or SOMEONE KNOCK? to the camera. Sign-Speak reads it, and the app answers in text and ASL.", ["ask"]],
   [/caption|transcri|credit|cost|money|100/, "Speech is captioned by Sign-Speak, which uses API credit. Sounds that aren't really speech aren't sent. You can turn automatic captions off and tap Transcribe only when you want one.", ["capOn", "capOff"]],
   [/battery|charge|drain|power/, "Listening keeps the screen on, which uses battery. For long periods, keep the phone on its charger, like a baby monitor. Lowering screen brightness helps a lot.", []],
   [/lock|background|screen off|sleep|closed/, "Right now the app only listens while it's open and the screen is on. When the phone locks, listening stops. Keep it open on a charger for long periods.", []],
@@ -851,12 +852,12 @@ const HELP = [
   [/privacy|private|record|send|data|safe/, "Sounds are identified on your phone. Audio isn't saved. Only speech clips are sent to Sign-Speak for captions, and signed questions for translation. Your key and taught sounds stay on this phone.", []],
   [/drop|cough/, "When the model can't tell a drop from a cough, the app checks the sound's shape: a dropped object hits full loudness in a few milliseconds and often bounces, while a cough builds up more slowly.", []],
   [/smoke|fire|alarm|emergency|danger|safe(ty)?/, "EverySound can alert you to alarms, but it's not a replacement for a certified smoke alarm with a strobe light or bed shaker. It stops when the phone locks, sleeps or the battery dies.", []],
-  [/avatar|signer|asl video/, "Change the ASL avatar in ⚙️ Settings. Any card's Show in ASL button plays that sound or caption as a signing avatar.", ["settings"]],
-  [/sensitiv|slider/, "In ⚙️ Settings, slide right for more sensitive (catches faint sounds, more guesses) or left for less sensitive (only clear sounds). Balanced suits most homes.", ["more", "less"]],
+  [/avatar|signer|asl video/, "Change the ASL avatar in Settings. Any card's Show in ASL button plays that sound or caption as a signing avatar.", ["settings"]],
+  [/sensitiv|slider/, "In Settings, slide right for more sensitive (catches faint sounds, more guesses) or left for less sensitive (only clear sounds). Balanced suits most homes.", ["more", "less"]],
   [/update|version|old|new version/, "The version is shown under the Summary button. To update, close EverySound completely and reopen it. GitHub can take up to 10 minutes to show a new version.", []],
-  [/delete|remove|forget|clear/, "Delete a taught sound in 🎓 My sounds. Undo an ignored sound in ⚙️ Settings. Sound cards clear when you close the app.", ["teach", "settings"]],
-  [/feedback|bug|glitch|report|suggest|idea|broken|crash/, "Tap 💬 Feedback, pick a type, and describe what happened. It includes your last 5 cards so we can see the problem.", ["feedback"]],
-  [/button|what.*(do|does)|menu|icons?/, "🤟 Ask a question in ASL. 🚗 Car check. 🎓 Teach your own sounds. ⚙️ Settings. 📋 Summary of what happened. ❓ This guide. 💬 Send feedback. On cards: Show in ASL, ✏️ Name this sound, 🔇 Ignore.", []],
+  [/delete|remove|forget|clear/, "Delete a taught sound with the Teach button. Undo an ignored sound in Settings. Sound cards clear when you close the app.", ["teach", "settings"]],
+  [/feedback|bug|glitch|report|suggest|idea|broken|crash/, "Tap Feedback, pick a type, and describe what happened. It includes your last 5 cards so we can see the problem.", ["feedback"]],
+  [/button|what.*(do|does)|menu|icons?/, "Ask in ASL: sign a question. Car: car check. Teach: teach your own sounds. Settings: key, sensitivity and alerts. Summary: what happened. Guide: this help. Feedback: report a problem. On cards: Show in ASL, Name this sound, Ignore.", []],
 ];
 const TOPIC_CHIPS = ["How do I start?", "Get a Sign-Speak key", "Too many cards", "It missed a sound", "TV takes over", "Teach my microwave", "Wrong name", "Vibration", "What do the buttons do?"];
 function guideAnswer(q) {
@@ -876,14 +877,14 @@ function guideSay(who, text, acts = []) {
       b.onclick = () => { const r = ACT[a][1](); if (typeof r === "string") guideSay("guide", r); };
       row.append(b);
     }
-    const sb = document.createElement("button"); sb.type = "button"; sb.textContent = "🤟 Show in ASL"; sb.style.cssText = "font-size:14px;padding:6px 10px;min-height:36px;background:var(--line)";
+    const sb = document.createElement("button"); sb.type = "button"; sb.textContent = "Show in ASL"; sb.style.cssText = "font-size:14px;padding:6px 10px;min-height:36px;background:var(--line)";
     sb.onclick = async () => {
-      if (!cfg.apiKey) { $("guideMsg").textContent = "ASL videos need your Sign-Speak key in ⚙️ Settings."; return; }
+      if (!cfg.apiKey) { $("guideMsg").textContent = "ASL videos need your Sign-Speak key in Settings."; return; }
       sb.disabled = true; sb.textContent = "Making ASL video…";
       try {
         const url = await aslVideoFor(aslText(text), st => sb.textContent = "ASL: " + st + "…");
         d.append(aslPlayer(url)); sb.remove(); chat.scrollTop = chat.scrollHeight;
-      } catch (e) { sb.disabled = false; sb.textContent = "🤟 Show in ASL"; $("guideMsg").textContent = "ASL video failed: " + e.message; }
+      } catch (e) { sb.disabled = false; sb.textContent = "Show in ASL"; $("guideMsg").textContent = "ASL video failed: " + e.message; }
     };
     if (aslMode && cfg.apiKey) setTimeout(() => sb.click(), 0);
     row.append(sb); d.append(row);
@@ -911,7 +912,7 @@ function closeGuideAll() { stopGuideCam(); if ($("guide").open) $("guide").close
 $("guideBtn").onclick = () => { showAslMode(); openGuide(); };
 $("aslMode").onclick = () => {
   aslMode = !aslMode; store.set("guideASL", aslMode); showAslMode();
-  if (aslMode && !cfg.apiKey) $("guideMsg").textContent = "ASL needs your Sign-Speak key in ⚙️ Settings.";
+  if (aslMode && !cfg.apiKey) $("guideMsg").textContent = "ASL needs your Sign-Speak key in Settings.";
   else if (aslMode) { const last = [...$("guideChat").querySelectorAll("button")].reverse().find(b => b.textContent.includes("Show in ASL")); last && last.click(); }
 };
 $("guideClose").onclick = closeGuideAll;
@@ -920,7 +921,7 @@ $("guideAskBtn").onclick = () => { guideAsk($("guideInput").value); $("guideInpu
 $("guideInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("guideAskBtn").click(); } });
 $("guideSign").onclick = async () => {
   const btn = $("guideSign"), msg = $("guideMsg");
-  if (!cfg.apiKey) { msg.textContent = "Signing needs your Sign-Speak key in ⚙️ Settings."; return; }
+  if (!cfg.apiKey) { msg.textContent = "Signing needs your Sign-Speak key in Settings."; return; }
   try {
     if (!guideCam) {
       guideCam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 } }, audio: false });
@@ -932,7 +933,7 @@ $("guideSign").onclick = async () => {
     rec.ondataavailable = e => e.data.size && chunks.push(e.data);
     const done = new Promise(r => rec.onstop = r); rec.start(); btn.disabled = true;
     for (let i = 6; i > 0; i--) { msg.textContent = `Signing… ${i}`; await new Promise(r => setTimeout(r, 1000)); }
-    rec.stop(); await done; btn.disabled = false; btn.textContent = "🤟 Sign it"; stopGuideCam();
+    rec.stop(); await done; btn.disabled = false; btn.textContent = "Sign it"; stopGuideCam();
     const blob = new Blob(chunks, { type: (rec.mimeType || "video/webm").split(";")[0] });
     msg.textContent = "Reading your signing with IRIS 5…";
     const job = await api("/sign/translations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
@@ -941,19 +942,19 @@ $("guideSign").onclick = async () => {
     const res = await pollJob("/sign/translations", job.id, st => msg.textContent = "Reading your signing… (" + st + ")");
     msg.textContent = "";
     guideAsk((res.text || (res.segments || []).map(x => x.text).join(" ")).trim() || "(couldn't read the signing)");
-  } catch (e) { btn.disabled = false; btn.textContent = "🤟 Sign it"; stopGuideCam(); msg.textContent = "Signing failed: " + e.message; }
+  } catch (e) { btn.disabled = false; btn.textContent = "Sign it"; stopGuideCam(); msg.textContent = "Signing failed: " + e.message; }
 };
 
 // First-run tour
 const TOUR = [
   ["Welcome to EverySound", "EverySound shows each sound around you as its own card, with a specific name, like \"Something dropped\" instead of a general \"noise\".", null],
   ["Start listening", "Tap the blue Start listening button and allow the microphone. Keep the app open and the screen on while it listens.", null],
-  ["Read a card", "Each card has the sound's name, the time, how long it lasted, and how sure the app is. ❔ means it's only a guess.", null],
-  ["Fix and quiet cards", "✏️ Name this sound teaches the app what a sound really was. 🔇 Ignore hides sounds you don't care about, like a fan.", null],
-  ["Too much speech or TV?", "You can ignore speech and TV so other sounds stand out. You can change this anytime in ⚙️ Settings.", "hideTV"],
-  ["Teach your home", "In 🎓 My sounds, teach your microwave, dryer, doorbell, cat or anything else, so the app calls them by your names.", null],
-  ["Feel it without looking", "Each important sound has its own vibration: short-short for the doorbell, three long buzzes for an alarm. 📋 Summary shows what happened while you were away.", "testVib"],
-  ["Captions and ASL", "Captions, sign reading and ASL videos are powered by Sign-Speak. Get a free publishable key from Sign-Speak and paste it in ⚙️ Settings. 🤟 lets you sign questions. Tap ❓ Guide anytime for help.", "ssKey"],
+  ["Read a card", "Each card has the sound's name, the time, how long it lasted, and how sure the app is. Cards marked Unclear are only a guess.", null],
+  ["Fix and quiet cards", "Name this sound teaches the app what a sound really was. Ignore hides sounds you don't care about, like a fan.", null],
+  ["Too much speech or TV?", "You can ignore speech and TV so other sounds stand out. You can change this anytime in Settings.", "hideTV"],
+  ["Teach your home", "With the Teach button, teach your microwave, dryer, doorbell, cat or anything else, so the app calls them by your names.", null],
+  ["Feel it without looking", "Each important sound has its own vibration: short-short for the doorbell, three long buzzes for an alarm. Summary shows what happened while you were away.", "testVib"],
+  ["Captions and ASL", "Captions, sign reading and ASL videos are powered by Sign-Speak. Get a free publishable key from Sign-Speak and paste it in Settings. Ask in ASL lets you sign questions. Tap Guide anytime for help.", "ssKey"],
 ];
 let tourI = 0;
 function showTour() {
@@ -963,19 +964,19 @@ function showTour() {
   const ar = $("tourAct"); ar.innerHTML = "";
   if (act) { const b = document.createElement("button"); b.type = "button"; b.textContent = ACT[act][0];
     b.onclick = () => { const r = ACT[act][1](); if (typeof r === "string") $("tourText").textContent = text + "\n\n" + r; }; ar.append(b); }
-  $("tourASL").innerHTML = ""; const ts = $("tourSign"); ts.disabled = false; ts.textContent = "🤟 Show in ASL";
+  $("tourASL").innerHTML = ""; const ts = $("tourSign"); ts.disabled = false; ts.textContent = "Show in ASL";
   if (aslMode && cfg.apiKey) setTimeout(() => ts.click(), 0);
   $("tourBack").disabled = tourI === 0;
   $("tourNext").textContent = tourI === TOUR.length - 1 ? "Done" : "Next";
 }
 $("tourSign").onclick = async () => {
   const ts = $("tourSign"), step = tourI, [title, text] = TOUR[step];
-  if (!cfg.apiKey) { $("tourASL").textContent = "ASL videos need your Sign-Speak key. You can add it in ⚙️ Settings after the tour."; return; }
+  if (!cfg.apiKey) { $("tourASL").textContent = "ASL videos need your Sign-Speak key. You can add it in Settings after the tour."; return; }
   ts.disabled = true; ts.textContent = "Making ASL video…";
   try {
     const url = await aslVideoFor(aslText(title + ". " + text), st => ts.textContent = "ASL: " + st + "…");
     if (step === tourI) { $("tourASL").replaceChildren(aslPlayer(url)); ts.textContent = "ASL ready"; }
-  } catch (e) { ts.disabled = false; ts.textContent = "🤟 Show in ASL"; $("tourASL").textContent = "ASL video failed: " + e.message; }
+  } catch (e) { ts.disabled = false; ts.textContent = "Show in ASL"; $("tourASL").textContent = "ASL video failed: " + e.message; }
 };
 function startTour() { tourI = 0; showTour(); $("tour").showModal(); }
 $("tourBack").onclick = () => { tourI = Math.max(0, tourI - 1); showTour(); };
@@ -997,7 +998,7 @@ function summarize(sinceMs) {
   }
   const rows = [...by.values()].sort((a, b) => (b.alert - a.alert) || (b.times.length - a.times.length));
   const t = d => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const lines = rows.map(r => `${r.alert ? "⚠️ " : ""}${r.name}${r.times.length > 1 ? ` (${r.times.length} times)` : ""}: ${r.times.slice(-4).map(t).join(", ")}${r.said.length ? `. Said: "${r.said.slice(-2).join('", "')}"` : ""}`);
+  const lines = rows.map(r => `${r.alert ? "Alert: " : ""}${r.name}${r.times.length > 1 ? ` (${r.times.length} times)` : ""}: ${r.times.slice(-4).map(t).join(", ")}${r.said.length ? `. Said: "${r.said.slice(-2).join('", "')}"` : ""}`);
   return { text: lines.join("\n"), rows, lines };
 }
 function sinceFor(mins) { return mins > 0 ? Date.now() - mins * 60000 : (listenStart || 0); }
@@ -1009,7 +1010,7 @@ function renderSummary() {
   sum.rows.forEach((r, i) => {
     const d = document.createElement("div");
     d.style.cssText = "padding:8px 0;border-top:1px solid var(--line)" + (r.alert ? ";color:#fda4af" : "");
-    d.textContent = r.icon + " " + sum.lines[i];
+    d.textContent = sum.lines[i];
     body.append(d);
   });
 }
@@ -1086,12 +1087,12 @@ function nameThisSound(ev) {
   box.querySelector("button").onclick = () => {
     const name = input.value.trim(); if (!name) return;
     const v = ev.vec || avgVec(ev.startMs - 100, (ev.endMs || performance.now()) + 100);
-    if (!v) { input.value = ""; input.placeholder = "Too long ago to learn. Teach it in 🎓 instead."; return; }
+    if (!v) { input.value = ""; input.placeholder = "Too long ago to learn. Use the Teach button instead."; return; }
     const keep = Object.entries(v).sort((a, b) => b[1] - a[1]).slice(0, 40);
     profiles.push({ name, alert: false, vec: Object.fromEntries(keep), top: keep.slice(0, 2).map(([k]) => k).join(", ") });
     store.set("profiles", profiles);
-    ev.name = name; ev.icon = "🎓"; ev.taught = { name, sure: 100 };
-    ev.el.querySelector(".name").textContent = name; ev.el.querySelector(".icon").textContent = "🎓";
+    ev.name = name; ev.icon = ""; ev.taught = { name, sure: 100 };
+    ev.el.querySelector(".name").textContent = name; ev.el.querySelector(".icon").textContent = "";
     box.replaceWith(Object.assign(document.createElement("div"), { className: "heard", textContent: `Learned. Next time this sound happens it will be called "${name}".` }));
   };
 }
@@ -1123,7 +1124,7 @@ function closeEvent(ev) {
   if (ev.peak < 0.4 && !ev.taught && !ev.check && !ev.relabeledFrom && !ev.speech) {
     ev.unsure = true;
     ev.el.querySelector(".name").textContent = "Unclear sound, maybe: " + ev.name;
-    ev.el.querySelector(".icon").textContent = "❔";
+    ev.el.querySelector(".icon").textContent = "";
   }
   ev.el.classList.remove("live");
   updateCard(ev);
@@ -1221,9 +1222,9 @@ function cosine(a, b) {
   return dot / Math.sqrt(na * nb + 1e-12);
 }
 function applyTaught(ev, pr, sure) {
-  ev.taught = { name: pr.name, sure }; ev.name = pr.name; ev.icon = "🎓";
+  ev.taught = { name: pr.name, sure }; ev.name = pr.name; ev.icon = "";
   ev.el.querySelector(".name").textContent = pr.name;
-  ev.el.querySelector(".icon").textContent = "🎓";
+  ev.el.querySelector(".icon").textContent = "";
   if (pr.alert && !ev.alert) { ev.alert = true; ev.el.classList.add("alert"); notifyAlert(ev); }
   updateCard(ev);
 }
@@ -1313,8 +1314,8 @@ function buildCard(ev) {
     <div class="transcript" hidden></div>
     <div class="actions">
       <button data-a="asl">Show in ASL</button>
-      <button data-a="name">✏️ Name this sound</button>
-      <button data-a="mute">🔇 Ignore</button>
+      <button data-a="name">Name this sound</button>
+      <button data-a="mute">Ignore</button>
       ${ev.speech ? '<button data-a="tx">Transcribe</button>' : ""}
     </div>`;
   li.querySelector(".name").textContent = ev.name;
@@ -1323,7 +1324,7 @@ function buildCard(ev) {
   li.querySelector('[data-a="mute"]').onclick = () => {
     const key = ev.groupKey || ev.name;
     if (!cfg.muted.includes(key)) { cfg.muted.push(key); store.set("muted", cfg.muted); }
-    li.remove(); setStatus(`Ignoring "${key}". Undo in ⚙️ Settings.`);
+    li.remove(); setStatus(`Ignoring "${key}". Undo in Settings.`);
   };
   const txBtn = li.querySelector('[data-a="tx"]'); if (txBtn) txBtn.onclick = () => transcribeEvent(ev);
   ev.el = li; li._ev = ev;
@@ -1359,7 +1360,7 @@ function renderNow() {
   for (const ev of active.values()) {
     const s = document.createElement("span");
     s.className = "chip" + (ev.alert ? " alert" : "");
-    s.textContent = ev.icon + " " + ev.name;
+    s.textContent = ev.name;
     nowEl.append(s);
   }
 }
@@ -1376,9 +1377,9 @@ const VIBES = [
   [/shout|scream/i, "Shouting", "Fast buzz × 5", [80, 60, 80, 60, 80, 60, 80, 60, 80]],
   [/dropped|fell/i, "Something dropped", "One short tap", [150]],
   [/dog/i, "Dog barking", "Two taps", [100, 200, 100]],
-  [/kettle|microwave|oven|dryer|washer|dishwasher|beep|timer|🎓/i, "Appliance or taught sound", "Short-long", [150, 150, 600]],
+  [/kettle|microwave|oven|dryer|washer|dishwasher|beep|timer|taught/i, "Appliance or taught sound", "Short-long", [150, 150, 600]],
 ];
-const vibeFor = ev => (VIBES.find(([re]) => re.test(ev.name) || (ev.taught && re.test("🎓"))) || [])[3];
+const vibeFor = ev => (VIBES.find(([re]) => re.test(ev.name) || (ev.taught && re.test("taught"))) || [])[3];
 function buzz(ev) {
   if (!cfg.vibrate || !navigator.vibrate) return;
   const v = vibeFor(ev); if (v && !ev.buzzed) { ev.buzzed = true; navigator.vibrate(v); }
@@ -1501,7 +1502,7 @@ async function askRecord() {
   const btn = $("askRec"), msg = $("askMsg");
   if (camRec && camRec.state === "recording") { camRec.stop(); return; }
   if (!camStream) { msg.textContent = "No camera."; return; }
-  if (!cfg.apiKey) { msg.textContent = "Add your Sign-Speak key in ⚙️ Settings first."; return; }
+  if (!cfg.apiKey) { msg.textContent = "Add your Sign-Speak key in Settings first."; return; }
   const mimeType = pickVideoMime(), chunks = [];
   camRec = new MediaRecorder(camStream, mimeType ? { mimeType, videoBitsPerSecond: 1_000_000 } : undefined);
   camRec.ondataavailable = e => e.data.size && chunks.push(e.data);
@@ -1537,7 +1538,7 @@ function answerQuestion(q) {
   if (!t) return "I couldn't read the signing. Try again with your hands in the frame.";
   if (/\b(stop|pause|quiet)\b/.test(t)) { if (running) stop(); return "Stopped listening."; }
   if (/\b(start|begin|turn on)\b|^listen/.test(t)) { if (!running) start(); return "Listening now."; }
-  if (/\b(car|mechanic|engine|report)\b/.test(t)) return carLog.length ? "Car check:\n" + reportText() : "There's no car check yet. Tap 🚗 to start one.";
+  if (/\b(car|mechanic|engine|report)\b/.test(t)) return carLog.length ? "Car check:\n" + reportText() : "There's no car check yet. Tap to start one.";
   const topics = [
     [/doorbell|bell|ring/, /doorbell|phone ringing/i], [/knock|\bdoor\b/, /knock|door/i], [/dog|bark/, /dog/i],
     [/baby|cry/, /baby|crying/i], [/alarm|smoke|fire|siren/, /alarm|siren/i], [/microwave|oven|dryer|washer|dishwasher|beep|timer/, /microwave|oven|dryer|washer|dishwasher|beep|chime|taught/i],
@@ -1680,7 +1681,7 @@ const SENS = [
   [0.40, "Less sensitive", "Clear sounds only. Good in a noisy room."],
   [0.30, "Balanced", "Recommended for most homes."],
   [0.22, "More sensitive", "Catches quieter sounds like chewing or a soft knock. Some wrong guesses."],
-  [0.15, "Most sensitive", "Catches faint sounds too. Expect more ❔ unclear cards."],
+  [0.15, "Most sensitive", "Catches faint sounds too. Expect more unclear cards."],
 ];
 const levelFor = t => SENS.reduce((best, [v], i) => Math.abs(v - t) < Math.abs(SENS[best][0] - t) ? i : best, 0) + 1;
 function showSens(level) { const [, name, help] = SENS[level - 1]; $("sensVal").textContent = name; $("sensHelp").textContent = help; }
