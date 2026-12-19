@@ -235,7 +235,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 01:25</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 01:35</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -574,7 +574,7 @@ const FRIENDLY = [
   [/^(beep, bleep|ding|chime)$/i, "Beep or chime (appliance, timer)", "", false],
   [/^(bark|yip|bow-wow|growling)$/i, "Dog barking", "", false],
   [/^(whimper \(dog\)|howl)$/i, "Dog whining or howling", "", false],
-  [/^(meow|purr|hiss|caterwaul)$/i, "Cat sound", "", false],
+  [/^(meow|purr|hiss|caterwaul|cat|domestic animals, pets)$/i, "Cat sound", "", false],
   [/^(car alarm|siren|police car \(siren\)|ambulance \(siren\)|fire engine, fire truck \(siren\))$/i, "Siren or car alarm", "", true],
   [/^(vehicle horn, car horn, honking|air horn, truck horn)$/i, "Car horn", "", true],
 ];
@@ -994,6 +994,11 @@ const ACT = {
   ssSite:  ["About Sign-Speak", () => { window.open("https://www.sign-speak.com", "_blank", "noopener"); }],
   testVib: ["Feel the doorbell pattern", () => { if (navigator.vibrate) { navigator.vibrate([200, 150, 200]); return "That was the doorbell: short-short."; } return "This phone doesn't allow web apps to vibrate (iPhones don't)."; }],
 };
+// Friendly progress: "Making ASL… 5 s" instead of raw words like in_progress.
+function progressText(el, label) {
+  const t0 = Date.now();
+  return () => { el.textContent = `${label}… ${Math.round((Date.now() - t0) / 1000)} s`; };
+}
 // ---------- One way to make every ASL video ----------
 // Tries Sign-Speak's ASL Production endpoint (5 avatars, background color). If that isn't
 // available with this key or browser, it falls back to the /v1 sign generation endpoint.
@@ -1146,7 +1151,7 @@ function guideSay(who, text, acts = []) {
       if (!cfg.apiKey) { $("guideMsg").textContent = "ASL videos need your Sign-Speak key in Settings."; return; }
       sb.disabled = true; sb.textContent = "Making ASL video…";
       try {
-        const url = await aslVideoFor(aslText(text), st => sb.textContent = "ASL: " + st + "…");
+        const url = await aslVideoFor(aslText(text), progressText(sb, "Making ASL"));
         d.append(aslPlayer(url)); sb.remove(); chat.scrollTop = chat.scrollHeight;
       } catch (e) { sb.disabled = false; sb.textContent = "Show in ASL"; $("guideMsg").textContent = "ASL video failed: " + e.message; }
     };
@@ -1203,7 +1208,7 @@ $("guideSign").onclick = async () => {
     const job = await api("/sign/translations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
       body: JSON.stringify({ model: "iris.5.glance", input: { data: await blobToB64(blob), mime_type: blob.type },
         hint: "Questions about using a sound app: how to start, too many cards, missed a sound, TV, teach a sound, microwave, vibration, wrong name, summary, car, battery, help." }) });
-    const res = await pollJob("/sign/translations", job.id, st => msg.textContent = "Reading your signing… (" + st + ")");
+    const res = await pollJob("/sign/translations", job.id, progressText(msg, "Reading your signing"));
     msg.textContent = "";
     guideAsk((res.text || (res.segments || []).map(x => x.text).join(" ")).trim() || "(couldn't read the signing)");
   } catch (e) { btn.disabled = false; btn.textContent = "Sign it"; stopGuideCam(); msg.textContent = "Signing failed: " + e.message; }
@@ -1238,7 +1243,7 @@ $("tourSign").onclick = async () => {
   if (!cfg.apiKey) { $("tourASL").textContent = "ASL videos need your Sign-Speak key. You can add it in Settings after the tour."; return; }
   ts.disabled = true; ts.textContent = "Making ASL video…";
   try {
-    const url = await aslVideoFor(aslText(title + ". " + text), st => ts.textContent = "ASL: " + st + "…");
+    const url = await aslVideoFor(aslText(title + ". " + text), progressText(ts, "Making ASL"));
     if (step === tourI) { $("tourASL").replaceChildren(aslPlayer(url)); ts.textContent = "ASL ready"; }
   } catch (e) { ts.disabled = false; ts.textContent = "Show in ASL"; $("tourASL").textContent = "ASL video failed: " + e.message; }
 };
@@ -1519,7 +1524,7 @@ $("sumSign").onclick = async () => {
     : "No sounds happened.";
   b.disabled = true; b.textContent = "Making ASL video…";
   try {
-    const done = { output: { url: await makeASL(text, st => b.textContent = "ASL: " + st + "…") } };
+    const done = { output: { url: await makeASL(text, progressText(b, "Making ASL")) } };
     const v = document.createElement("video");
     Object.assign(v, { src: done.output.url, controls: true, autoplay: true, muted: true, playsInline: true });
     v.style.width = "100%"; $("sumASL").append(v); b.textContent = "ASL ready";
@@ -2086,7 +2091,7 @@ async function transcribeEvent(ev) {
         input: { data, mime_type: ev.audio.type.split(";")[0] },
       }),
     });
-    const done = await pollJob("/audio/transcriptions", job.id, s => box.textContent = "Transcribing… (" + s + ")");
+    const done = await pollJob("/audio/transcriptions", job.id, progressText(box, "Captioning"));
     const segs = done.segments || [];
     ev.transcript = (done.text || segs.map(s => s.text).join(" ")).trim();
     box.innerHTML = "";
@@ -2147,7 +2152,7 @@ async function askRecord() {
         hint: "Questions to a sound awareness app: what was that sound, did someone knock, doorbell, show the car report, repeat, start listening, stop listening, what happened.",
       }),
     });
-    const res = await pollJob("/sign/translations", job.id, st => msg.textContent = "Reading your signing… (" + st + ")");
+    const res = await pollJob("/sign/translations", job.id, progressText(msg, "Reading your signing"));
     const question = (res.text || (res.segments || []).map(x => x.text).join(" ")).trim();
     msg.textContent = "";
     showAnswer(question, answerQuestion(question));
@@ -2192,7 +2197,7 @@ function showAnswer(question, answer) {
   b.onclick = async () => {
     b.disabled = true; b.textContent = "Making ASL video…";
     try {
-      const done = { output: { url: await makeASL(answer.replace(/\n/g, ". "), st => b.textContent = "ASL: " + st + "…") } };
+      const done = { output: { url: await makeASL(answer.replace(/\n/g, ". "), progressText(b, "Making ASL")) } };
       const v = document.createElement("video");
       Object.assign(v, { src: done.output.url, controls: true, autoplay: true, muted: true, playsInline: true });
       out.append(v); b.textContent = "ASL ready";
@@ -2211,7 +2216,7 @@ async function showASL(ev) {
   const text = ev.transcript ? ev.transcript : ev.name;
   btn.disabled = true; btn.textContent = "Making ASL video…";
   try {
-    const done = { output: { url: await makeASL(text, s => btn.textContent = "ASL: " + s + "…") } };
+    const done = { output: { url: await makeASL(text, progressText(btn, "Making ASL")) } };
     const v = document.createElement("video");
     v.src = done.output.url; v.controls = true; v.autoplay = true; v.muted = true; v.playsInline = true; v.loop = true;
     ev.el.append(v);
@@ -2273,7 +2278,7 @@ $("reportSign").onclick = async () => {
     : "No mechanical sounds were found.";
   btn.disabled = true; btn.textContent = "Making ASL video…";
   try {
-    const done = { output: { url: await makeASL("Car check. " + summary, s => btn.textContent = "ASL: " + s + "…") } };
+    const done = { output: { url: await makeASL("Car check. " + summary, progressText(btn, "Making ASL")) } };
     const v = document.createElement("video");
     Object.assign(v, { src: done.output.url, controls: true, autoplay: true, muted: true, playsInline: true });
     v.style.width = "100%"; out.append(v); btn.textContent = "ASL ready";
