@@ -1,57 +1,76 @@
 # EverySound
 
-A phone app for Deaf and hard-of-hearing people. EverySound listens to the room and gives every separate sound its own card: what it was, when it started, how long it lasted, and how confident the model is. A knock followed by a dog bark shows up as two cards, not one vague "noise" message. Overlapping sounds each get their own card too.
+**Live app:** https://marissameowknits.github.io/everysound/ (open on an Android phone in Chrome and install it)
 
-## How Sign-Speak fits in
+EverySound is a phone app for Deaf and hard-of-hearing people that names **each separate sound** around you, instead of a vague general label. Apps like Live Transcribe's Sound Notifications group sounds into broad categories, and they make mistakes a Deaf user can't check by ear. In testing, they called a dropped object "coughing" and a magazine being picked up "speech." EverySound gives every sound its own card with a specific name, like "Something dropped," "Cat purring," "Faucet running" or "Glass breaking," and it uses Sign-Speak so the information is available in ASL.
 
-| Feature | Endpoint |
+## What it does
+
+**Sounds, one card each**
+- Every separate sound gets a card with its specific name, time, how long it lasted, and how loud it was compared with the room ("loud, close by," "faint, far away").
+- Sounds happening at the same time (eating while the TV is on) get separate cards. Labels the model gives to one sound at the same instant (a snap also scoring "Hands" and "Speech") are merged into one card.
+- Weak guesses are shown as guesses: "Unclear sound, maybe: …"
+- **Drop vs. cough check:** a dropped object reaches full loudness within a few milliseconds and often bounces, while a cough builds up over tens of milliseconds. When the model and the sound's shape disagree, the shape wins and the card explains why.
+- **Voice check:** real speech has a voice pitch (vocal cords repeating 80 to 400 times a second). Rustling paper and handling noise don't, so they are not called speech, and they are not sent for captions.
+- **Baby cries** are described by how they sound (intense and high with few pauses, on-and-off, or steady), never by a guessed reason. **Meows** are described as short or long, rising or falling, and how many times.
+- **Right / Wrong** on every card keeps a running accuracy score, shown in Summary. Wrong lets the user type what the sound really was, and the app learns it.
+
+**Learning your home**
+- **Teach:** record any sound (your microwave, dryer, cat, front door). Beeps are learned by pitch, count and rhythm; other sounds by how they sound to the model.
+- **Beep counter:** counts beeps for troubleshooting appliances, shows patterns like "2, pause, 3" or "short, short, long," and searches the code online. It recognizes the standard smoke alarm (3 beeps), carbon monoxide alarm (4 beeps) and low-battery chirp patterns.
+- **Car check:** eight guided steps (start, idle, rev, turn the wheel, AC, drive, brake) that list mechanical sounds such as squealing, grinding or ticking, with common causes and a report to show a mechanic.
+
+**Alerts without hearing**
+- Each important sound has its own vibration pattern (short-short for the doorbell, three long buzzes for an alarm) and alerts flash the screen.
+- **Quiet hours** show and buzz only alerts at night; everything else goes to the Summary.
+- **Summary** shows what happened in a time window, with "While you were away" after 5 minutes without touching the phone. It can be shared as text, saved as a spreadsheet, or played in ASL.
+
+**ASL throughout, with Sign-Speak**
+- Every card, the Summary, the car report and every Guide answer can play as an ASL avatar video.
+- **Ask in ASL:** sign a question to the camera ("WHAT THAT?", "SOMEONE KNOCK?") and get an answer from the sound log in text and ASL.
+- The **Guide** answers about 40 common questions, typed or signed, and has buttons that change settings for you.
+
+**Make it yours**
+- Themes (Night, Clear high-contrast, Now), custom accent and background colors with automatic readable text, text size (70% to 150%), font (including Atkinson Hyperlegible and Lexend), boldness and letter spacing.
+- Battery saver: a black screen while listening (alerts still appear in red), skipping quiet moments, and a battery-use meter.
+
+## How Sign-Speak is used
+
+| Feature | Sign-Speak endpoint |
 |---|---|
-| Speech in the room is captured as its own clip and transcribed, with each timed segment listed separately | `POST /v1/audio/transcriptions` (model `asr.1`, base64 input), polled with `GET /v1/audio/transcriptions/{id}` |
-| Signed questions from the front camera are translated to English with IRIS 5 | `POST /v1/sign/translations` (model `iris.5.glance`, base64 video, with a `hint`), polled with `GET /v1/sign/translations/{id}` |
-| Any card (a sound label or a transcript) can play as an ASL avatar video | `POST /v1/sign/generations` (model `slg.3.md`), polled with `GET /v1/sign/generations/{id}`, video from `output.url` |
+| Captions for speech in the room, each timed segment listed separately | `POST /v1/audio/transcriptions` (model `asr.1`), polled at `GET /v1/audio/transcriptions/{id}` |
+| Ask in ASL and signed Guide questions | `POST /v1/sign/translations` (IRIS 5, model `iris.5.glance`, with a `hint`), polled at `GET /v1/sign/translations/{id}` |
+| ASL avatar videos for cards, summaries, the car report, the Guide and the tour | `POST /produce-sign` (ASL Production, waiting on `GET /produce-sign/{batch_id}` like the official SDK), with `POST /v1/sign/generations` as the backup |
 
-Sound detection runs on the phone with Google's YAMNet model (MediaPipe Tasks Audio, 521 sound classes), so no room audio leaves the phone except speech clips sent to Sign-Speak.
+Sound detection runs on the phone. Audio is never saved; only speech clips (for captions) and signed questions (for translation) are sent to Sign-Speak. The Sign-Speak key and taught sounds stay on the device.
 
-## Run it
+## Built with
 
-The app is a Progressive Web App: plain HTML, no build step. Microphone access requires HTTPS.
+- Google **YAMNet** sound model through **MediaPipe Tasks Audio** (both Apache 2.0), running on the phone.
+- Fonts from Google Fonts (Inter, Atkinson Hyperlegible, Lexend, Nunito, Roboto Slab, Space Grotesk; SIL Open Font License).
+- Plain HTML, CSS and JavaScript as an installable web app (no build step).
+- Developed with AI coding assistance (Claude). Commits made by the assistant are authored as "Claude" in the history.
 
-1. Push this folder to a GitHub repo (for example `marissameowknits/everysound`).
-2. In the repo, open Settings > Pages and serve from the `main` branch root.
-3. Open the Pages link on your phone.
-   - iPhone (Safari): Share > Add to Home Screen.
-   - Android (Chrome): menu > Install app.
-4. Open EverySound, tap ⚙️, and paste a **publishable** Sign-Speak key (`s8k_pk_…`) from client.sign-speak.com. Secret keys (`s8k_sk_…`) should never go in a phone app.
-5. Tap Start listening.
+## Accuracy
 
-Local testing: `python3 -m http.server 8000`, then open `http://localhost:8000` on the same computer (localhost counts as secure for the microphone).
+Measured with the app's Right / Wrong ratings in a real home: [add your numbers from Summary, for example "Drop vs. cough: 18 of 20 right"].
 
-## Features
+## Known limits and next steps
 
-- One card per sound event, with start time, duration and peak confidence
-- Everyday names instead of model labels ("Something dropped or fell", "Someone coughed", "Toilet flushed", "Microwave"), with the raw labels and close second guesses shown under each card
-- Sudden-sound detector so short impacts like drops, knocks and coughs aren't missed
-- Drop vs cough check: sound models (including Android's Sound Notifications) often call a dropped object a cough. EverySound measures how fast the sound reaches full loudness and whether it bounces. An object hitting a surface peaks in about 1-5 ms and often bounces; a cough builds over roughly 15-60 ms. The card is corrected when the shape disagrees with the model, and it says why.
-- My sounds (🎓): teach the app a specific appliance beep (microwave, oven timer, dryer, dishwasher). It records the beep's pitch, count, length and gap, and renames matching beeps from "Beep" to your name for that appliance. Taught sounds can trigger alerts.
-- "Happening now" chips for sounds still going on
-- Alert sounds (smoke alarm, siren, baby crying, glass breaking, car horn, beeping) trigger vibration (Android) and a red screen flash
-- Car check mode (🚗): eight guided steps (key on, start, idle, rev, turn the wheel, AC on, drive slowly, brake). Mechanical sounds such as squeal, grinding, ticking, knocking, hissing, whining, rattling and rumbling get a "Check soon / Worth checking / Normal" level, the step they happened in, and common causes. A report at the end lists every sound by step, can be copied for a mechanic, and can play as a Sign-Speak ASL video. It suggests possible causes only, not a diagnosis.
-- Ask in ASL (🤟): sign a question to the front camera ("What was that?", "Did someone knock?", "Car report"). The clip goes to Sign-Speak IRIS 5 (`POST /v1/sign/translations`, model `iris.5.glance`), and the app answers from its sound log in text, with an "Answer in ASL" avatar video.
-- Speech transcribed automatically through Sign-Speak, split into timed segments
-- "Show in ASL" on any card plays a Sign-Speak avatar video
-- Adjustable sensitivity and avatar choice
-- Keeps the screen awake while listening
+- A web app can't listen while the phone is locked. A native Android version (for example with Capacitor) would allow background listening and lock-screen alerts.
+- iPhones don't let web apps vibrate, so iPhone users get screen flashes only.
+- More accurate sound models exist but are larger; a small, efficient AudioSet model could replace YAMNet.
+- Only some Sign-Speak signers are available with a standard key; more varied signers would help users see themselves represented.
+- Not a replacement for certified smoke and carbon monoxide alarms with strobe lights or bed shakers.
 
-## Notes and limits
+## Run it yourself
 
-- iPhones don't let web apps vibrate, so iOS uses the screen flash only.
-- A web app can't listen while the phone is locked. For true background listening, the next step would be wrapping it with Capacitor as a native app.
-- Sign-Speak transcription and avatar generation run as background jobs, so captions and ASL videos take a few seconds to arrive.
+1. Serve this folder over HTTPS (GitHub Pages works: Settings, then Pages, branch `main`, folder `/`).
+2. Open the link in Chrome on Android and install it from the green Install button or ⋮, then Add to Home screen.
+3. In More, then Settings, paste a Sign-Speak **publishable** key (`s8k_pk_…`). Never put a key in the code.
 
-## Hackathon submission checklist (due Dec 31, 2026, 11:59 PM ET)
+Local test: `python3 -m http.server 8000`, then open `http://localhost:8000`.
 
-- Live link: the GitHub Pages URL (keep it up through Jan 5, 2027)
-- Demo video, 3 minutes or less, on YouTube or Vimeo (public or unlisted)
-- Integration description: use the table above
-- Technical verification: this repo
-- New work: all of it, built for the hackathon. YAMNet and MediaPipe are third-party libraries and should be named as such.
+## Feedback
+
+Use More, then Send feedback in the app, or open an issue in this repository.

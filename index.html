@@ -235,7 +235,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-19 02:00</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-21 11:30</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -970,7 +970,7 @@ const SPEECH_TV = /^(speech|conversation|narration, monologue|male speech, man s
 function isMuted(key) { return (cfg.hideSpeech && SPEECH_TV.test(key)) || cfg.muted.includes(key); }
 function renderMuted() {
   const ul = $("mutedList"); ul.innerHTML = "";
-  if (!cfg.muted.length) { ul.textContent = "None. Tap Ignore on a card to ignore that sound."; return; }
+  if (!cfg.muted.length) { ul.textContent = "None. Open Details on a card and tap Ignore to hide that sound."; return; }
   cfg.muted.forEach((k, i) => {
     const li = document.createElement("li"); li.style.cssText = "display:flex;gap:8px;align-items:center;padding:4px 0";
     const t = document.createElement("span"); t.style.flex = "1"; t.textContent = k;
@@ -1095,18 +1095,18 @@ function setSens(dir) {   // dir +1 = less sensitive, -1 = more
 }
 // Knowledge base: [keywords, answer, actions]
 const HELP = [
-  [/how.*(use|work|start)|get(ting)? started|begin|first time|new|help me/, "Tap the blue Start listening button and allow the microphone. Each sound in the room then shows up as its own card, newest on top. Keep the app open and the screen on while you want it listening.", ["start"]],
+  [/how.*(use|work|start)|get(ting)? started|begin|first time|new|help me/, "Tap the big Start listening button at the top and allow the microphone. Each sound in the room then shows up as its own card, newest on top. The tabs at the bottom are Sounds, Summary, Teach and More. Keep the app open and the screen on while you want it listening.", ["start"]],
   [/microphone|mic|permission|could not start|won.?t start|not listening/, "The app needs microphone permission. In Chrome: ⋮ → Settings → Site settings → Microphone, and allow marissameowknits.github.io. Then close and reopen EverySound and tap Start listening.", ["start"]],
   [/what is sign.?speak|who.*sign.?speak|about sign.?speak|powered/, "Sign-Speak makes the AI behind EverySound's captions, sign reading (IRIS 5) and ASL avatar videos. Sound detection itself runs on your phone.", ["ssSite", "ssKey"]],
-  [/key|sign.?speak|caption.*(not|no)|asl.*(not|fail)|video.*fail|failed/, "Captions and ASL videos need a Sign-Speak publishable key (starts with s8k_pk_). Paste it in Settings and tap Save. Sound cards work without a key.", ["ssKey", "settings"]],
-  [/unclear|question mark|maybe/, "Unclear means the model wasn't very sure (under 40%). The card shows its best guess as \"maybe\". Tap Name this sound to tell the app what it really was.", []],
-  [/read.*card|card.*mean|what.*mean|percent|%|heard as|peak|the bar/, "Each card is one sound. The title is the everyday name. \"Heard as\" shows what the sound model heard and how sure it was. \"Could also be\" lists close second guesses. The bar shows how sure it was at the loudest moment.", []],
-  [/wrong|mistake|incorrect|not right|mislabel|called it|said.*(cough|speech)/, "Tap Name this sound on the card and type what it really was. The app learns it and uses your name next time. You can also send it as feedback so we can fix it for everyone.", ["feedback"]],
-  [/too many|too much|annoying|spam|every little|too sensitive|noisy/, "You can make it less sensitive, so only clear sounds get cards. You can also tap Ignore on any card you don't care about.", ["less", "hideTV"]],
-  [/miss|didn.?t (catch|hear|notice|pick)|not (catch|detect|pick)|quiet|faint|soft/, "You can make it more sensitive so quieter sounds get cards. Keep the phone close to where sounds happen. For one specific sound, teach it with the Teach button.", ["more", "teach"]],
+  [/key|sign.?speak|caption.*(not|no)|asl.*(not|fail)|video.*fail|failed/, "Captions and ASL videos need a Sign-Speak publishable key (starts with s8k_pk_). Paste it in More, then Settings, and tap Save. Sound cards work without a key.", ["ssKey", "settings"]],
+  [/unclear|question mark|maybe/, "Unclear means the model wasn't very sure (under 40%). The card shows its best guess as \"maybe\". Tap Wrong to tell the app what it really was.", []],
+  [/read.*card|card.*mean|what.*mean|percent|%|heard as|peak|the bar/, "Each card is one sound: its name, the time, how long it lasted and how loud. Tap Details to see more. \"Heard as\" shows what the sound model heard and how sure it was. \"Could also be\" lists close second guesses. The bar shows how sure it was at the loudest moment.", []],
+  [/wrong|mistake|incorrect|not right|mislabel|called it|said.*(cough|speech)/, "Tap Wrong on the card and type what it really was. The app learns it and uses your name next time. You can also send it as feedback so we can fix it for everyone.", ["feedback"]],
+  [/too many|too much|annoying|spam|every little|too sensitive|noisy/, "You can make it less sensitive, so only clear sounds get cards. You can also open Details on any card you don't care about and tap Ignore.", ["less", "hideTV"]],
+  [/miss|didn.?t (catch|hear|notice|pick)|not (catch|detect|pick)|quiet|faint|soft/, "You can make it more sensitive so quieter sounds get cards. Keep the phone close to where sounds happen. For one specific sound, teach it in the Teach tab.", ["more", "teach"]],
   [/tv|television|speech|talk|voice|people talking/, "If speech or the TV takes over, turn on Ignore speech and TV. Speech gets no cards, and the app listens harder for other sounds while it plays.", ["hideTV", "showTV"]],
-  [/ignore|mute|hide|don.?t care|unignore|stop ignoring|undo/, "Tap Ignore on a card to stop seeing that sound. To undo, open Settings, find Ignored sounds, and tap Stop ignoring.", ["settings"]],
-  [/teach|learn|my own|custom|microwave|dryer|washer|oven|beep|appliance|cat|meow|baby|my (dog|cat|baby)/, "Teach the app your own sounds with the Teach button: type a name, tap Record, and make the sound a few times. Beeps are learned by pitch and pattern, other sounds by how they sound. You can also tap Name this sound on any card.", ["teach"]],
+  [/ignore|mute|hide|don.?t care|unignore|stop ignoring|undo/, "Open Details on a card and tap Ignore to stop seeing that sound. To undo, open More, then Settings, then Advanced, find Ignored sounds, and tap Stop ignoring.", ["settings"]],
+  [/teach|learn|my own|custom|microwave|dryer|washer|oven|beep|appliance|cat|meow|baby|my (dog|cat|baby)/, "Teach the app your own sounds in the Teach tab at the bottom: type a name, tap Record, and make the sound a few times. Beeps are learned by pitch and pattern, other sounds by how they sound. You can also tap Wrong, or Details then Name this sound, on any card.", ["teach"]],
   [/vibrat|buzz|pattern|feel/, "Each important sound has its own vibration pattern, like short-short for the doorbell and three long buzzes for an alarm. See them all in Settings under Vibration patterns. iPhones don't let web apps vibrate; they flash instead.", ["vibOn", "testVib"]],
   [/flash|light|screen.*(red|blink)/, "Alerts like alarms and a baby crying flash the screen red. This is on when vibration is on.", ["vibOn"]],
   [/summary|away|what happened|while i|missed|history|earlier/, "Summary shows what happened in a time window, grouped with counts and times, and can play in ASL. If you don't touch the phone for 5 minutes, your next tap offers a While you were away summary.", ["summary"]],
@@ -1115,26 +1115,26 @@ const HELP = [
   [/caption|transcri|credit|cost|money|100/, "Speech is captioned by Sign-Speak, which uses API credit. Sounds that aren't really speech aren't sent. You can turn automatic captions off and tap Transcribe only when you want one.", ["capOn", "capOff"]],
   [/battery|charge|drain|power|saver|black screen|dark screen/, "Turn on Battery saver in Settings. After a minute untouched the screen goes black (alerts still show in red), and the app skips quiet moments. Settings also shows how much battery EverySound uses per hour. For long periods, keep the phone on its charger.", ["settings"]],
   [/lock|background|screen off|sleep|closed/, "Right now the app only listens while it's open and the screen is on. When the phone locks, listening stops. Keep it open on a charger for long periods.", []],
-  [/install|home screen|icon|app/, "Open the link in Chrome and tap the green Install button at the top, or ⋮ → Add to Home screen → Install.", []],
+  [/install|home screen|icon|app/, "Open the link in Chrome and tap the green Install button at the top if it shows, or ⋮ → Add to Home screen → Install.", []],
   [/privacy|private|record|send|data|safe/, "Sounds are identified on your phone. Audio isn't saved. Only speech clips are sent to Sign-Speak for captions, and signed questions for translation. Your key and taught sounds stay on this phone.", []],
   [/drop|cough/, "When the model can't tell a drop from a cough, the app checks the sound's shape: a dropped object hits full loudness in a few milliseconds and often bounces, while a cough builds up more slowly.", []],
   [/smoke|fire|alarm|emergency|danger|safe(ty)?/, "EverySound can alert you to alarms, but it's not a replacement for a certified smoke alarm with a strobe light or bed shaker. It stops when the phone locks, sleeps or the battery dies.", []],
-  [/avatar|signer|asl video/, "Change the ASL avatar in Settings. Any card's Show in ASL button plays that sound or caption as a signing avatar.", ["settings"]],
+  [/avatar|signer|asl video/, "Pick your ASL signer in More, then Settings, and tap Preview to see each one. The ASL button on any card plays that sound or caption as a signing avatar.", ["settings"]],
   [/sensitiv|slider/, "In Settings, slide right for more sensitive (catches faint sounds, more guesses) or left for less sensitive (only clear sounds). Balanced suits most homes.", ["more", "less"]],
-  [/update|version|\bold\b|new version/, "The version is shown under the Summary button. To update, close EverySound completely and reopen it. GitHub can take up to 10 minutes to show a new version.", []],
-  [/delete|remove|forget|clear/, "Delete a taught sound with the Teach button. Undo an ignored sound in Settings. Sound cards clear when you close the app.", ["teach", "settings"]],
-  [/feedback|bug|glitch|report|suggest|idea|broken|crash/, "Tap Feedback, pick a type, and describe what happened. It includes your last 5 cards so we can see the problem.", ["feedback"]],
+  [/update|version|\bold\b|new version/, "The version is shown at the bottom of More. To update, close EverySound completely and reopen it. GitHub can take up to 10 minutes to show a new version.", []],
+  [/delete|remove|forget|clear/, "Delete a taught sound in the Teach tab. Undo an ignored sound in More, then Settings, then Advanced. Sound cards clear when you close the app.", ["teach", "settings"]],
+  [/feedback|bug|glitch|report|suggest|idea|broken|crash/, "Open More, then Send feedback, pick a type, and describe what happened. It includes your last 5 cards so we can see the problem.", ["feedback"]],
   [/right|wrong button|rating|rate|accura|how good|score/, "Tap Right or Wrong on each card. EverySound keeps score, and Summary shows how often it's right, overall and for each sound. Wrong also lets you name what it really was, so the app learns.", ["summary"]],
   [/quiet|night|sleep|bedtime|do not disturb|only alerts/, "Quiet hours (in Settings) show and buzz only for alerts, like alarms, a baby crying, knocking or the doorbell, between the times you pick. Everything else still goes into the Summary.", ["settings"]],
   [/cry|crying|meow|pitch|hungry|pain/, "For a baby crying, the card describes how the cry sounds: intense and high with few pauses, on-and-off, or steady. For a cat, it describes the meow: short or long, rising or falling, and how many times. It describes the sound, not the reason, so always check on the baby. Teach your own baby's or cat's sounds with Name this sound.", []],
   [/loud|close|far|distance|another room|how near/, "Each card says how loud the sound was compared with the room's normal background: loud and likely close by, clear and likely in this room, or faint and maybe farther away. It's a rough guide, since a quiet sound nearby and a loud one far away can seem alike.", []],
-  [/happening now|big panel|current sound|right now/, "Turn on the Happening now panel in Settings. It shows the current sound in big letters at the top, how long ago it started, and buttons to show it in ASL or name it.", ["settings"]],
-  [/save|share|export|spreadsheet|csv|log|send.*(mechanic|vet|landlord)|record of/, "Open Summary, pick a time range, then tap Share to send the summary as text, or Save spreadsheet for a file with every sound, time, loudness, your ratings and what was said. It opens in Google Sheets or Excel.", ["summary"]],
+  [/happening now|big panel|current sound|right now/, "Turn on the Happening now panel in More, then Settings, then Advanced. It shows the current sound in big letters at the top, how long ago it started, and buttons to show it in ASL or name it.", ["settings"]],
+  [/save|share|export|spreadsheet|csv|log|send.*(mechanic|vet|landlord)|record of/, "Open the Summary tab, pick a time range, then tap Share to send the summary as text, or Save spreadsheet for a file with every sound, time, loudness, your ratings and what was said. It opens in Google Sheets or Excel.", ["summary"]],
   [/text size|font size|too big|too small|bigger text|smaller text|zoom/, "Open Settings. Under Basics, slide Text size left for smaller text or right for bigger text, from 70% to 150%. It changes as you slide, and Save keeps it.", ["settings"]],
   [/font|typeface|bold|letter spacing|spacing/, "Open Settings. Under Basics, slide Font to try different fonts, Boldness to make text lighter or bolder, and Letter spacing to spread letters out. The preview line changes as you slide. Save keeps it.", ["settings"]],
   [/color|colour|accent|background color|customi[sz]e.*(look|color)/, "Open Settings, then under Basics pick an Accent color and a Background color. Text and cards adjust so they stay readable, and you'll get a warning if a color is hard to see. Reset goes back to your theme's colors.", ["settings"]],
   [/beep|chirp|error code|how many beeps|troubleshoot/, "Open More, then Beep counter. Hold the phone near the device and tap Start counting. It shows how many beeps, and the pattern, like 2, pause, 3 or short, short, long. Type the device name and tap Search online to look up what it means. It also points out smoke alarm, carbon monoxide and low-battery chirp patterns.", []],
-  [/button|what.*(do|does)|menu|icons?/, "Ask in ASL: sign a question. Car: car check. Teach: teach your own sounds. Settings: key, sensitivity and alerts. Summary: what happened. Guide: this help. Feedback: report a problem. On cards: Show in ASL, Name this sound, Ignore.", []],
+  [/button|what.*(do|does)|menu|icons?/, "Bottom tabs: Sounds (your cards), Summary (what happened), Teach (your own sounds) and More (Ask in ASL, Beep counter, Car check, Guide, Settings, Send feedback). On each card: ASL plays it in sign, Right and Wrong rate it, and Details shows more, plus Name this sound and Ignore.", []],
 ];
 const TOPIC_CHIPS = ["How do I start?", "Get a Sign-Speak key", "Too many cards", "It missed a sound", "TV takes over", "Teach my microwave", "Wrong name", "Vibration", "What do the buttons do?"];
 function guideAnswer(q) {
@@ -1225,13 +1225,13 @@ $("guideSign").onclick = async () => {
 // First-run tour
 const TOUR = [
   ["Welcome to EverySound", "EverySound shows each sound around you as its own card, with a specific name, like \"Something dropped\" instead of a general \"noise\".", null],
-  ["Start listening", "Tap the blue Start listening button and allow the microphone. Keep the app open and the screen on while it listens.", null],
-  ["Read a card", "Each card has the sound's name, the time, how long it lasted, and how sure the app is. Cards marked Unclear are only a guess.", null],
-  ["Fix and quiet cards", "Name this sound teaches the app what a sound really was. Ignore hides sounds you don't care about, like a fan.", null],
-  ["Too much speech or TV?", "You can ignore speech and TV so other sounds stand out. You can change this anytime in Settings.", "hideTV"],
-  ["Teach your home", "With the Teach button, teach your microwave, dryer, doorbell, cat or anything else, so the app calls them by your names.", null],
-  ["Feel it without looking", "Each important sound has its own vibration: short-short for the doorbell, three long buzzes for an alarm. Summary shows what happened while you were away.", "testVib"],
-  ["Captions and ASL", "Captions, sign reading and ASL videos are powered by Sign-Speak. Get a free publishable key from Sign-Speak and paste it in Settings. Ask in ASL lets you sign questions. Tap Guide anytime for help.", "ssKey"],
+  ["Start listening", "Tap the big Start listening button at the top and allow the microphone. Keep the app open and the screen on while it listens.", null],
+  ["Read a card", "Each card has the sound's name, the time, how long it lasted and how loud it was. ASL plays it in sign. Details shows more. Cards marked Unclear are only a guess.", null],
+  ["Fix and quiet cards", "Tap Right or Wrong on a card. Wrong lets you type what it really was, so the app learns. In Details, Ignore hides sounds you don't care about, like a fan.", null],
+  ["Too much speech or TV?", "You can ignore speech and TV so other sounds stand out. You can change this anytime in More, then Settings.", "hideTV"],
+  ["Teach your home", "In the Teach tab, teach your microwave, dryer, doorbell, cat or anything else, so the app calls them by your names.", null],
+  ["Feel it without looking", "Each important sound has its own vibration: short-short for the doorbell, three long buzzes for an alarm. The Summary tab shows what happened while you were away.", "testVib"],
+  ["Captions and ASL", "Captions, sign reading and ASL videos are powered by Sign-Speak. Get a free publishable key from Sign-Speak and paste it in More, then Settings. Ask in ASL, the Beep counter and the Guide are all under More.", "ssKey"],
 ];
 let tourI = 0;
 function showTour() {
@@ -1587,7 +1587,7 @@ function nameThisSound(ev) {
   box.querySelector("button").onclick = () => {
     const name = input.value.trim(); if (!name) return;
     const v = ev.vec || avgVec(ev.startMs - 100, (ev.endMs || performance.now()) + 100);
-    if (!v) { input.value = ""; input.placeholder = "Too long ago to learn. Use the Teach button instead."; return; }
+    if (!v) { input.value = ""; input.placeholder = "Too long ago to learn. Use the Teach tab instead."; return; }
     const keep = Object.entries(v).sort((a, b) => b[1] - a[1]).slice(0, 40);
     profiles.push({ name, alert: false, vec: Object.fromEntries(keep), top: keep.slice(0, 2).map(([k]) => k).join(", ") });
     store.set("profiles", profiles);
