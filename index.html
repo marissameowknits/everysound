@@ -252,7 +252,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 02:50</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 13:40</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -892,10 +892,10 @@ function tvStart(now) {
   // Fold the last 30 s of TV speech and faint guesses into the TV card.
   for (const ev of eventLog) {
     if (ev.wall < Date.now() - 30000 || ev.tvCard || ev.absorbed) continue;
-    if (ev.speech || TV_MUSIC.test(ev.groupKey || "") || ((ev.unsure || ev.peak < 0.4) && !important(ev))) {
+    if (ev.speech || ev.groupKey === TV_KEY || TV_MUSIC.test(ev.groupKey || "") || ((ev.unsure || ev.peak < 0.4) && !important(ev))) {
       ev.absorbed = true; active.delete(ev.groupKey || ev.name); ev.el && ev.el.remove();
       if (ev.recording) { ev.notSpeech = true; stopRecording(ev); }
-      if (!ev.speech && !TV_MUSIC.test(ev.groupKey || "")) tvBg.add(ev.name.replace(/^Unclear sound, maybe: /, ""));
+      if (!ev.speech && ev.groupKey !== TV_KEY && !TV_MUSIC.test(ev.groupKey || "")) tvBg.add(ev.name.replace(/^Unclear sound, maybe: /, ""));
     }
   }
   if (isMuted(TV_KEY)) return;   // "Ignore speech and TV": quiet it, but show no card
