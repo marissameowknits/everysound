@@ -252,7 +252,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 13:40</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 14:10</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -888,12 +888,13 @@ function tvTrack(vec, now) {
   else if (tvOn && now - tvLast > 20000) tvEnd();
 }
 function tvStart(now) {
-  tvOn = true; tvBg.clear();
+  tvOn = true; tvBg.clear(); const keptCaptions = [];
   // Fold the last 30 s of TV speech and faint guesses into the TV card.
   for (const ev of eventLog) {
     if (ev.wall < Date.now() - 30000 || ev.tvCard || ev.absorbed) continue;
     if (ev.speech || ev.groupKey === TV_KEY || TV_MUSIC.test(ev.groupKey || "") || ((ev.unsure || ev.peak < 0.4) && !important(ev))) {
       ev.absorbed = true; active.delete(ev.groupKey || ev.name); ev.el && ev.el.remove();
+      if (ev.transcript) keptCaptions.push(`${ev.wall.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}  ${ev.transcript}`);
       if (ev.recording) { ev.notSpeech = true; stopRecording(ev); }
       if (!ev.speech && ev.groupKey !== TV_KEY && !TV_MUSIC.test(ev.groupKey || "")) tvBg.add(ev.name.replace(/^Unclear sound, maybe: /, ""));
     }
@@ -908,6 +909,10 @@ function tvStart(now) {
     cap.textContent = tvEv && tvEv.captionOn ? "Stop TV captions" : "Caption the TV";
     if (tvEv && tvEv.captionOn) { const b = tvEv.el.querySelector(".transcript"); b.hidden = false; if (!b.textContent) b.textContent = "Captions arrive every few seconds while people talk."; tvCaption(); } };
   tvEv.el.querySelector(".rate").before(cap);
+  if (keptCaptions.length) {   // captions from speech cards folded into the TV card
+    const box = tvEv.el.querySelector(".transcript"); box.hidden = false; box.textContent = "";
+    for (const t of keptCaptions.reverse()) { const line = document.createElement("div"); line.style.margin = "4px 0"; line.textContent = t; box.append(line); }
+  }
   tvDescribe();
 }
 function tvDescribe() {
@@ -2150,6 +2155,12 @@ function buildCard(ev) {
     const b = li.querySelector(`[data-a="${a}"]`); b.setAttribute("aria-describedby", nid); if (a !== "details") b.setAttribute("aria-label", lab);
   }
   if (!ev.alert) say(ev.name);
+  if (/knock|doorbell|ding-dong/i.test(ev.groupKey || ev.name)) {   // answer the door with Speak for me
+    const r = document.createElement("button"); r.type = "button"; r.textContent = "Reply";
+    r.setAttribute("aria-label", "Reply out loud"); r.style.cssText = "width:100%;margin-top:10px;min-height:44px";
+    r.onclick = () => { $("speakText").value = "I'll be right there."; lastSign = null; $("speakBtn").click(); };
+    li.querySelector(".rate").before(r);
+  }
   li.querySelector('[data-a="asl"]').onclick = () => showASL(ev);
   li.querySelector('[data-a="name"]').onclick = function () { this.remove(); nameThisSound(ev); };
   li.querySelector('[data-a="mute"]').onclick = () => {

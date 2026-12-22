@@ -31,6 +31,7 @@ EverySound is a phone app for Deaf and hard-of-hearing people that names **each 
 - Every card, the Summary, the car report and every Guide answer can play as an ASL avatar video.
 - **Ask in ASL:** sign a question to the camera ("WHAT THAT?", "SOMEONE KNOCK?") and get an answer from the sound log in text and ASL.
 - **Speak for me:** sign or type a reply (or tap a quick phrase like "I'm Deaf. Please give me a moment."), and the phone says it out loud in Sign-Speak's voice. Show big puts the reply on the whole screen.
+- Knock and doorbell cards have a **Reply** button that opens Speak for me.
 - Each caption line has **Good** and **Fix**, and fixes go back to Sign-Speak.
 - The **Guide** answers about 40 common questions, typed or signed, and has buttons that change settings for you.
 
@@ -62,6 +63,10 @@ Sound detection runs on the phone. Audio is never saved; only speech clips (for 
 ## Accuracy
 
 Measured with the app's Right / Wrong ratings in a real home: [add your numbers from Summary, for example "Drop vs. cough: 18 of 20 right"].
+
+## Works offline
+
+After the first run, the sound model is saved on the phone, so sound cards keep working without internet. Sign-Speak features (ASL videos, captions, sign reading, Speak for me) still need a connection.
 
 ## Known limits and next steps
 
