@@ -40,7 +40,8 @@ EverySound is a phone app for Deaf and hard-of-hearing people that names **each 
 |---|---|
 | Captions for speech in the room, each timed segment listed separately | `POST /v1/audio/transcriptions` (model `asr.1`), polled at `GET /v1/audio/transcriptions/{id}` |
 | Ask in ASL and signed Guide questions | `POST /v1/sign/translations` (IRIS 5, model `iris.5.glance`, with a `hint`), polled at `GET /v1/sign/translations/{id}` |
-| ASL avatar videos for cards, summaries, the car report, the Guide and the tour | `POST /produce-sign` (ASL Production, waiting on `GET /produce-sign/{batch_id}` like the official SDK), with `POST /v1/sign/generations` as the backup |
+| ASL avatar videos for cards, summaries, the car report, the Guide and the tour | `POST /v1/sign/generations` (model `slg.3.md`), polled at `GET /v1/sign/generations/{id}` |
+| Signer choices in Settings | `GET /v1/avatars` (every signer the key can use, so new ones appear automatically) |
 
 Sound detection runs on the phone. Audio is never saved; only speech clips (for captions) and signed questions (for translation) are sent to Sign-Speak. The Sign-Speak key and taught sounds stay on the device.
 
@@ -60,7 +61,7 @@ Measured with the app's Right / Wrong ratings in a real home: [add your numbers 
 - A web app can't listen while the phone is locked. A native Android version (for example with Capacitor) would allow background listening and lock-screen alerts.
 - iPhones don't let web apps vibrate, so iPhone users get screen flashes only.
 - More accurate sound models exist but are larger; a small, efficient AudioSet model could replace YAMNet.
-- Only some Sign-Speak signers are available with a standard key; more varied signers would help users see themselves represented.
+- More varied Sign-Speak signers would help users see themselves represented. The app lists whatever signers the account has, so new ones appear without an update.
 - Not a replacement for certified smoke and carbon monoxide alarms with strobe lights or bed shakers.
 
 ## Run it yourself

@@ -235,7 +235,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-21 11:30</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-21 23:50</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -260,11 +260,11 @@
       <label for="avatar">ASL signer</label>
       <div style="display:flex;gap:8px;align-items:center">
       <select id="avatar" style="flex:1">
-        <option value="v2_subj1">Theo (redesigned)</option>
-        <option value="v2_subj2">Signer 2</option>
-        <option value="v2_subj3">Signer 3</option>
-        <option value="MALE">Classic male</option>
-        <option value="FEMALE">Classic female</option>
+        <option value="v2-subject-1">Signer 1</option>
+        <option value="v2-subject-2">Signer 2</option>
+        <option value="v2-subject-3">Signer 3</option>
+        <option value="default-male">Classic male</option>
+        <option value="default-female">Classic female</option>
       </select>
       <button id="avatarPreview" type="button" style="min-height:44px">Preview</button>
       </div>
@@ -319,7 +319,7 @@
         <select id="aslBg" style="flex:1"><option value="original">Original</option><option value="solid">Solid color</option></select>
         <input id="aslBgColor" type="color" value="#ffffff" aria-label="Background color" style="width:52px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--inset)">
       </div>
-      <div class="hint" style="font-size:13px">Solid color works with Theo, Signer 2 and Signer 3.</div>
+      <div class="hint" style="font-size:13px">Solid color works with Signer 1, Signer 2 and Signer 3.</div>
       <label>Ignored sounds</label>
       <ul id="mutedList" class="hint" style="list-style:none;padding:0;margin:0"></ul>
     </details>
@@ -504,7 +504,7 @@ const store = {
 };
 const cfg = {
   apiKey: store.get("apiKey", ""),
-  avatar: ({ "default-female": "FEMALE", "default-male": "MALE", "v2-subject-1": "v2_subj1" })[store.get("avatar", "v2_subj1")] || store.get("avatar", "v2_subj1"),
+  avatar: ({ v2_subj1: "v2-subject-1", v2_subj2: "v2-subject-2", v2_subj3: "v2-subject-3", MALE: "default-male", FEMALE: "default-female" })[store.get("avatar", "v2-subject-1")] || store.get("avatar", "v2-subject-1"),
   aslBg: store.get("aslBg", "original"), aslBgColor: store.get("aslBgColor", "#ffffff"),
   sens: store.get("sens", 0.3),
   autoSpeech: store.get("autoSpeech", true),
@@ -1007,66 +1007,44 @@ function progressText(el, label) {
   return () => { el.textContent = `${label}… ${Math.round((Date.now() - t0) / 1000)} s`; };
 }
 // ---------- One way to make every ASL video ----------
-// Tries Sign-Speak's ASL Production endpoint (5 avatars, background color). If that isn't
-// available with this key or browser, it falls back to the /v1 sign generation endpoint.
-const V1_AVATAR = { v2_subj1: "v2-subject-1", MALE: "default-male", FEMALE: "default-female" };   // the backup service has only these 3
-let produceSignWorks = true;   // remembered for this session after the first failure
-let produceSignWhy = "", lastAslSource = "";
-// The backup service has only 3 signers. When it's the one in use, mark the other two as unavailable.
-function markSigners() {
-  for (const o of $("avatar").options) {
-    const off = !produceSignWorks && (o.value === "v2_subj2" || o.value === "v2_subj3");
-    o.disabled = off;
-    o.textContent = o.textContent.replace(/ \(not available right now\)$/, "") + (off ? " (not available right now)" : "");
-  }
-  if (!produceSignWorks && (cfg.avatar === "v2_subj2" || cfg.avatar === "v2_subj3")) { cfg.avatar = "v2_subj1"; store.set("avatar", cfg.avatar); $("avatar").value = "v2_subj1"; }
+// Sign-Speak v1 sign generation. Signers come from GET /v1/avatars, which lists every avatar
+// this key can use (publishable keys allowed), so new or custom signers show up by themselves.
+let lastAslSource = "v1", avatarsLoaded = false, avatarInfo = {};
+async function loadAvatars() {
+  if (avatarsLoaded || !cfg.apiKey) return;
+  try {
+    let list = [], after = "";
+    for (let i = 0; i < 5; i++) {
+      const page = await api("/avatars?limit=100" + (after ? "&after=" + encodeURIComponent(after) : ""));
+      list = list.concat(page.data || []);
+      if (!page.has_more || !page.last_id) break; after = page.last_id;
+    }
+    if (!list.length) return;
+    const sel = $("avatar"), keep = cfg.avatar;
+    const nice = a => a.name && a.name !== a.id ? a.name : ({ "v2-subject-1": "Signer 1", "v2-subject-2": "Signer 2", "v2-subject-3": "Signer 3", "default-male": "Classic male", "default-female": "Classic female" })[a.id] || a.id;
+    sel.innerHTML = "";
+    for (const a of list) { avatarInfo[a.id] = a; sel.add(new Option(nice(a) + (a.custom ? " (custom)" : ""), a.id)); }
+    if (list.some(a => a.id === keep)) sel.value = keep;
+    else { cfg.avatar = list[0].id; store.set("avatar", cfg.avatar); sel.value = cfg.avatar; }
+    avatarsLoaded = true;
+  } catch (e) { console.warn("Avatar list unavailable", e); }
 }
 async function makeASL(text, onStatus) {
   text = String(text || "").trim(); if (!text) throw new Error("Nothing to sign");
   if (!cfg.apiKey) throw new Error("Add your Sign-Speak key in Settings");
-  if (produceSignWorks) {
-    try {
-      onStatus && onStatus("signing");
-      const body = { english: text, request_class: "BLOCKING", model: cfg.avatar, resolution: 512 };   // same as the official SDK
-      if (cfg.aslBg === "solid" && /^v2_/.test(cfg.avatar)) { body.background = "solid"; body.background_color = cfg.aslBgColor; }
-      let res = await fetch("https://api.sign-speak.com/produce-sign", {
-        method: "POST", headers: { "X-api-key": cfg.apiKey, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (res.status === 200) {
-        const blob = await res.blob();
-        if (blob.size > 1000) { lastAslSource = "production"; return URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: "video/mp4" })); }
-      }
-      // 202 = still working (BLOCKING takes too long and becomes a BATCH). Check back every second,
-      // up to 60 times, at /produce-sign/<batch_id>, the way the official Sign-Speak SDK does.
-      if (res.status === 202) {
-        let id = ""; try { id = (await res.json()).batch_id; } catch {}
-        if (id) {
-          onStatus && onStatus("making video");
-          for (let i = 0; i < 60; i++) {
-            await new Promise(r => setTimeout(r, 1000));
-            const r2 = await fetch(`https://api.sign-speak.com/produce-sign/${encodeURIComponent(id)}`, { headers: { "X-api-key": cfg.apiKey } });
-            if (r2.status === 200) {
-              const blob = await r2.blob();
-              if (blob.size > 1000) { lastAslSource = "production"; return URL.createObjectURL(blob.type && blob.type !== "application/json" ? blob : new Blob([blob], { type: "video/mp4" })); }
-            } else if (r2.status !== 202) { res = r2; break; }
-            onStatus && onStatus(`making video (${i + 1} s)`);
-          }
-        }
-      }
-      if (res.status === 429) throw new Error("Sign-Speak is busy or out of credit. Try again soon.");
-      let detail = ""; try { detail = (await res.text()).slice(0, 160); } catch {}
-      produceSignWhy = `ASL Production answered ${res.status}${res.status === 401 || res.status === 403 ? " (this key isn't allowed there)" : res.status === 202 ? " (it queued the video instead of making it right away)" : ""}${detail ? ": " + detail : ""}`;
-      produceSignWorks = false;   // use the other endpoint from now on
-    } catch (e) {
-      if (/busy or out of credit/.test(e.message)) throw e;
-      produceSignWhy = "The browser couldn't reach ASL Production (blocked or offline): " + e.message;
-      produceSignWorks = false;
-    }
-    markSigners();
+  const body = { model: "slg.3.md", input: { text }, avatar: cfg.avatar || "v2-subject-1" };
+  // Solid backgrounds work only with the v2 signers.
+  if (cfg.aslBg === "solid" && /^v2-/.test(body.avatar)) { body.background = "solid"; body.background_color = cfg.aslBgColor; }
+  onStatus && onStatus("signing");
+  let job;
+  try {
+    job = await api("/sign/generations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify(body) });
+  } catch (e) {
+    if (/HTTP 429/.test(e.message)) throw new Error("Sign-Speak is busy or out of credit. Try again soon.");
+    throw e;
   }
-  if (cfg.avatar === "v2_subj2" || cfg.avatar === "v2_subj3") lastAslSource = "v1-substitute"; else lastAslSource = "v1";
-  const job = await api("/sign/generations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
-    body: JSON.stringify({ model: "slg.3.md", input: { text }, avatar: V1_AVATAR[cfg.avatar] || "default-female" }) });
   const done = await pollJob("/sign/generations", job.id, onStatus);
+  lastAslSource = "v1";
   return done.output.url;
 }
 
@@ -2411,8 +2389,7 @@ $("avatarPreview").onclick = async () => {
     box.textContent = "";
     const v = aslPlayer(url); v.style.maxHeight = "260px"; v.style.objectFit = "contain";
     const cap = document.createElement("div"); cap.style.marginTop = "4px";
-    cap.textContent = src === "production" ? `${name}, made by Sign-Speak ASL Production (all 5 signers available).`
-      : `${name}, made by the backup service, which has only 3 signers (Theo, Classic male, Classic female). ${produceSignWhy}`;
+    cap.textContent = `${name}. Signers come from your Sign-Speak account, so new ones appear here when Sign-Speak adds them.`;
     box.append(v, cap);
   } catch (e) { box.textContent = "Preview failed: " + e.message; }
   finally { cfg.avatar = saved; btn.disabled = false; btn.textContent = "Preview"; }
@@ -2471,7 +2448,7 @@ function showKeyState() {
 }
 $("settingsBtn").onclick = () => {
   showKeyState(); setTimeout(showColorPickers, 0);
-  $("fontPick").value = cfg.fontPick; $("fontWeight").value = cfg.fontWeight; $("fontSpace").value = cfg.fontSpace; applyFont(cfg.fontPick, cfg.fontWeight, cfg.fontSpace); markSigners();
+  $("fontPick").value = cfg.fontPick; $("fontWeight").value = cfg.fontWeight; $("fontSpace").value = cfg.fontSpace; applyFont(cfg.fontPick, cfg.fontWeight, cfg.fontSpace); loadAvatars();
   $("textSize").value = cfg.textSize; applyTextSize(cfg.textSize);
   $("theme").value = cfg.theme; $("nowOn").checked = cfg.nowOn; $("saverOn").checked = cfg.saverOn; $("battInfo").textContent = battText();
   $("quietOn").checked = cfg.quietOn; $("quietFrom").value = cfg.quietFrom; $("quietTo").value = cfg.quietTo;
