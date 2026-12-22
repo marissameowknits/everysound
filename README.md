@@ -28,6 +28,8 @@ EverySound is a phone app for Deaf and hard-of-hearing people that names **each 
 **ASL throughout, with Sign-Speak**
 - Every card, the Summary, the car report and every Guide answer can play as an ASL avatar video.
 - **Ask in ASL:** sign a question to the camera ("WHAT THAT?", "SOMEONE KNOCK?") and get an answer from the sound log in text and ASL.
+- **Speak for me:** sign or type a reply (or tap a quick phrase like "I'm Deaf. Please give me a moment."), and the phone says it out loud in Sign-Speak's voice. Show big puts the reply on the whole screen.
+- Each caption line has **Good** and **Fix**, and fixes go back to Sign-Speak.
 - The **Guide** answers about 40 common questions, typed or signed, and has buttons that change settings for you.
 
 **Make it yours**
@@ -40,8 +42,10 @@ EverySound is a phone app for Deaf and hard-of-hearing people that names **each 
 | Feature | Sign-Speak endpoint |
 |---|---|
 | Captions for speech in the room, each timed segment listed separately | `POST /v1/audio/transcriptions` (model `asr.1`), polled at `GET /v1/audio/transcriptions/{id}` |
-| Ask in ASL and signed Guide questions | `POST /v1/sign/translations` (IRIS 5, model `iris.5.glance`, with a `hint`), polled at `GET /v1/sign/translations/{id}` |
+| Ask in ASL, signed Guide questions, and signed replies in Speak for me | `POST /v1/sign/translations` (IRIS 5, model `iris.5.glimpse`, the fastest, with a `hint`), polled at `GET /v1/sign/translations/{id}` |
 | ASL avatar videos for cards, summaries, the car report, the Guide and the tour | `POST /v1/sign/generations` (model `slg.3.md`), polled at `GET /v1/sign/generations/{id}` |
+| Speak for me: a signed or typed reply said out loud | `POST /v1/audio/speech` (female or male voice) |
+| Fixing captions and signed replies (Good / Fix), so Sign-Speak's models improve | `POST /v1/feedback` (segment rating and correction) |
 | Signer choices in Settings | `GET /v1/avatars` (every signer the key can use, so new ones appear automatically) |
 
 Sound detection runs on the phone. Audio is never saved; only speech clips (for captions) and signed questions (for translation) are sent to Sign-Speak. The Sign-Speak key and taught sounds stay on the device.

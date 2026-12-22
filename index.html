@@ -161,6 +161,7 @@
 <header>
   <h1>EverySound</h1>
   <button id="askBtn" hidden>Ask in ASL</button>
+  <button id="speakBtn" hidden>Speak for me</button>
   <button id="carBtn" hidden aria-pressed="false">Car</button>
   <button id="teachBtn" hidden>Teach</button>
   <button id="settingsBtn" hidden>Settings</button>
@@ -243,6 +244,7 @@
 <dialog id="more">
   <form method="dialog">
     <h2 style="margin-top:0">More</h2>
+    <button type="button" class="moreItem" data-go="speakBtn"><strong>Speak for me</strong><span>Sign or type a reply, and the phone says it out loud</span></button>
     <button type="button" class="moreItem" data-go="askBtn"><strong>Ask in ASL</strong><span>Sign a question, like WHAT THAT?</span></button>
     <button type="button" class="moreItem" data-go="beepBtn"><strong>Beep counter</strong><span>Count beeps for troubleshooting, then look them up</span></button>
     <button type="button" class="moreItem" data-go="carBtn"><strong>Car check</strong><span>Step-by-step car sounds and a report for a mechanic</span></button>
@@ -250,7 +252,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 00:10</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 00:40</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -430,6 +432,27 @@
     </div>
   </form>
 </dialog>
+
+<dialog id="speak">
+  <form method="dialog">
+    <h2 style="margin-top:0">Speak for me</h2>
+    <p class="hint">Someone at the door or talking to you? Sign or type your reply, and the phone says it out loud.</p>
+    <div id="speakQuick" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+    <label for="speakText">Your reply</label>
+    <textarea id="speakText" rows="3" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:inherit;font-size:18px"></textarea>
+    <video id="speakVideo" playsinline muted autoplay hidden style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:#000;transform:scaleX(-1);margin-top:8px"></video>
+    <div class="row" style="justify-content:flex-start">
+      <button id="speakSay" type="button" class="primary">Say it out loud</button>
+      <button id="speakSign" type="button">Sign it</button>
+      <button id="speakBig" type="button">Show big</button>
+    </div>
+    <label for="speakVoice">Voice</label>
+    <select id="speakVoice"><option value="default-female">Female voice</option><option value="default-male">Male voice</option></select>
+    <div id="speakMsg" class="hint" role="status" style="margin-top:8px"></div>
+    <div class="row"><button id="speakClose" type="button">Close</button></div>
+  </form>
+</dialog>
+<dialog id="bigText" aria-label="Your reply, shown big. Tap to close." style="width:100vw;height:100vh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;background:#fff;color:#000;padding:24px;box-sizing:border-box"><div id="bigTextInner" style="min-height:100%;display:flex;align-items:center;justify-content:center;text-align:center;font:700 44px/1.25 var(--font)"></div></dialog>
 
 <dialog id="ask">
   <form method="dialog">
@@ -1001,6 +1024,7 @@ function renderMuted() {
 // ---------- Guide: first-run tour + help that can change settings for you ----------
 // Actions the guide can do for the user.
 const ACT = {
+  speak:   ["Open Speak for me", () => { closeGuideAll && closeGuideAll(); $("speakBtn").click(); }],
   easy:    ["Turn on Easy mode", () => { cfg.easy = true; store.set("easy", true); applyEasy(); return "Done. Easy mode is on. You can turn it off in More, then Settings."; }],
   start:   ["Start listening", () => { closeGuideAll(); if (!running) start(); }],
   settings:["Open Settings", () => { closeGuideAll(); $("settingsBtn").click(); }],
@@ -1127,6 +1151,7 @@ const HELP = [
   [/loud|close|far|distance|another room|how near/, "Each card says how loud the sound was compared with the room's normal background: loud and likely close by, clear and likely in this room, or faint and maybe farther away. It's a rough guide, since a quiet sound nearby and a loud one far away can seem alike.", []],
   [/happening now|big panel|current sound|right now/, "Turn on the Happening now panel in More, then Settings, then Advanced. It shows the current sound in big letters at the top, how long ago it started, and buttons to show it in ASL or name it.", ["settings"]],
   [/save|share|export|spreadsheet|csv|log|send.*(mechanic|vet|landlord)|record of/, "Open the Summary tab, pick a time range, then tap Share to send the summary as text, or Save spreadsheet for a file with every sound, time, loudness, your ratings and what was said. It opens in Google Sheets or Excel.", ["summary"]],
+  [/speak for me|talk for me|say (it|something) out loud|reply|answer the door|hearing person|text to speech/, "Open More, then Speak for me. Sign or type your reply, or tap a quick phrase like \"I'm Deaf. Please give me a moment.\", and the phone says it out loud with Sign-Speak's voice. Show big puts your reply on the whole screen.", ["speak"]],
   [/easy mode|low vision|elder|older|senior|grand(ma|pa|parent)|hard to (see|read)|can.?t (see|read)|big(ger)? buttons|simpl(e|er)|too small/, "Easy mode makes everything bigger and clearer with one switch: bigger text and buttons, bold easy-to-read letters, stronger contrast, slower and stronger alert flashes, and fewer extras on cards. Find it at the top of More, then Settings. The phone's own screen reader (TalkBack) also reads each new sound out.", ["easy", "settings"]],
   [/text size|font size|too big|too small|bigger text|smaller text|zoom/, "Open Settings. Under Basics, slide Text size left for smaller text or right for bigger text, from 70% to 150%. It changes as you slide, and Save keeps it.", ["settings"]],
   [/font|typeface|bold|letter spacing|spacing/, "Open Settings. Under Basics, slide Font to try different fonts, Boldness to make text lighter or bolder, and Letter spacing to spread letters out. The preview line changes as you slide. Save keeps it.", ["settings"]],
@@ -1212,7 +1237,7 @@ $("guideSign").onclick = async () => {
     const blob = new Blob(chunks, { type: (rec.mimeType || "video/webm").split(";")[0] });
     msg.textContent = "Reading your signing with IRIS 5…";
     const job = await api("/sign/translations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
-      body: JSON.stringify({ model: "iris.5.glance", input: { data: await blobToB64(blob), mime_type: blob.type },
+      body: JSON.stringify({ model: "iris.5.glimpse", input: { data: await blobToB64(blob), mime_type: blob.type },
         hint: "Questions about using a sound app: how to start, too many cards, missed a sound, TV, teach a sound, microwave, vibration, wrong name, summary, car, battery, help." }) });
     const res = await pollJob("/sign/translations", job.id, progressText(msg, "Reading your signing"));
     msg.textContent = "";
@@ -2135,6 +2160,26 @@ const blobToB64 = b => new Promise((ok, bad) => {
   fr.onerror = bad; fr.readAsDataURL(b);
 });
 
+// Good / Fix on each caption line: sent to Sign-Speak's feedback service so captions improve.
+function captionFeedback(seg) {
+  const wrap = document.createElement("span");
+  const mk = (label, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+    b.style.cssText = "font-size:13px;padding:4px 10px;min-height:32px;margin-left:4px;background:var(--line)"; b.onclick = fn; return b; };
+  const send = async (body, okText) => {
+    wrap.textContent = "Sending…";
+    try { await api("/feedback", { method: "POST", body: JSON.stringify({ segment_id: seg.id, ...body }) }); wrap.textContent = okText; }
+    catch (e) { wrap.textContent = "Couldn't send (" + e.message + ")"; }
+  };
+  const fix = () => {
+    wrap.innerHTML = "";
+    const inp = document.createElement("input"); inp.type = "text"; inp.value = seg.text; inp.setAttribute("aria-label", "What it really said");
+    inp.style.cssText = "width:100%;box-sizing:border-box;margin-top:4px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit";
+    const ok = mk("Send fix", () => { const v = inp.value.trim(); if (v && v !== seg.text) send({ rating: "bad", correction: v.slice(0, 2000) }, `Thanks. Sent the fix: "${v}"`); else wrap.textContent = "No change."; });
+    wrap.append(inp, ok); inp.focus();
+  };
+  wrap.append(mk("Good", () => send({ rating: "good" }, "Thanks, sent.")), mk("Fix", fix));
+  return wrap;
+}
 async function transcribeEvent(ev) {
   const box = ev.el.querySelector(".transcript");
   box.hidden = false;
@@ -2159,8 +2204,10 @@ async function transcribeEvent(ev) {
     if (!ev.transcript) { ev.el.querySelector(".name").textContent = "Voice-like sound (no words)"; ev.el.classList.remove("speech"); }
     // Each timed segment shown separately, not merged into one summary
     for (const s of segs) {
-      const p = document.createElement("div");
-      p.textContent = `[${s.start.toFixed(1)}–${s.end.toFixed(1)} s] ${s.text}`;
+      const p = document.createElement("div"); p.style.margin = "4px 0";
+      const t = document.createElement("span"); t.textContent = `[${s.start.toFixed(1)}–${s.end.toFixed(1)} s] ${s.text} `;
+      p.append(t);
+      if (s.id) p.append(captionFeedback(s));
       box.append(p);
     }
   } catch (e) { box.textContent = "Transcription failed: " + e.message; }
@@ -2207,7 +2254,7 @@ async function askRecord() {
     const job = await api("/sign/translations", {
       method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
       body: JSON.stringify({
-        model: "iris.5.glance",
+        model: "iris.5.glimpse",
         input: { data: await blobToB64(blob), mime_type: blob.type },
         hint: "Questions to a sound awareness app: what was that sound, did someone knock, doorbell, show the car report, repeat, start listening, stop listening, what happened.",
       }),
@@ -2265,6 +2312,81 @@ function showAnswer(question, answer) {
   };
   out.append(q, a, b);
 }
+// ---------- Speak for me: sign or type a reply, Sign-Speak says it out loud ----------
+const QUICK = ["I'm Deaf. Please give me a moment.", "Please write it down or text me.", "Come in!", "I'll be right there.", "Thank you!", "No, thank you."];
+let speakCam = null, lastSign = null, speakAudio = null;
+for (const q of QUICK) { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.style.cssText = "font-size:14px;padding:8px 10px";
+  b.onclick = () => { $("speakText").value = q; lastSign = null; sayOutLoud(); }; $("speakQuick").append(b); }
+$("speakVoice").value = store.get("speakVoice", "default-female");
+$("speakVoice").onchange = e => store.set("speakVoice", e.target.value);
+function stopSpeakCam() { speakCam && speakCam.getTracks().forEach(t => t.stop()); speakCam = null; $("speakVideo").hidden = true; $("speakSign").textContent = "Sign it"; }
+$("speakBtn").onclick = () => { $("speakMsg").textContent = ""; $("speak").showModal(); };
+$("speakClose").onclick = () => $("speak").close();
+$("speak").addEventListener("close", () => { stopSpeakCam(); speakAudio && speakAudio.pause(); });
+// If the reply came from signing, tell Sign-Speak whether IRIS read it right (and the fix if not).
+function sendSignFeedback(text) {
+  if (!lastSign || !lastSign.segId || !cfg.apiKey) return;
+  const same = text.trim().toLowerCase() === lastSign.text.trim().toLowerCase();
+  api("/feedback", { method: "POST", body: JSON.stringify(same ? { segment_id: lastSign.segId, rating: "good" }
+    : { segment_id: lastSign.segId, rating: "bad", correction: text.trim().slice(0, 2000) }) }).catch(() => {});
+  lastSign = null;
+}
+async function sayOutLoud() {
+  const text = $("speakText").value.trim(), msg = $("speakMsg"), voice = $("speakVoice").value;
+  if (!text) { msg.textContent = "Type or sign a reply first."; return; }
+  sendSignFeedback(text);
+  speakAudio && speakAudio.pause();
+  const fallback = why => {   // the phone's own voice, if Sign-Speak can't be reached
+    if (!("speechSynthesis" in window)) { msg.textContent = why + " Tap Show big to show your reply instead."; return; }
+    const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; speechSynthesis.cancel(); speechSynthesis.speak(u);
+    msg.textContent = why + " Using the phone's own voice instead.";
+  };
+  if (!cfg.apiKey) return fallback("No Sign-Speak key yet.");
+  msg.textContent = "Making the voice…";
+  try {
+    const res = await fetch(API + "/audio/speech", { method: "POST",
+      headers: { "Authorization": "Bearer " + cfg.apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ input: text.slice(0, 4096), voice, language: "en" }) });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const blob = await res.blob();
+    speakAudio = new Audio(URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: "audio/mpeg" })));
+    speakAudio.volume = 1; await speakAudio.play();
+    msg.textContent = "Speaking now. Turn your volume up so they can hear.";
+    speakAudio.onended = () => { msg.textContent = "Done speaking."; };
+  } catch (e) { fallback("Sign-Speak's voice didn't work (" + e.message + ")."); }
+}
+$("speakSay").onclick = sayOutLoud;
+$("speakBig").onclick = () => { const t = $("speakText").value.trim(); if (!t) { $("speakMsg").textContent = "Type or sign a reply first."; return; } $("bigTextInner").textContent = t; $("bigText").showModal(); };
+$("bigText").onclick = () => $("bigText").close();
+$("speakSign").onclick = async () => {
+  const btn = $("speakSign"), msg = $("speakMsg");
+  if (!cfg.apiKey) { msg.textContent = "Signing needs your Sign-Speak key in Settings."; return; }
+  try {
+    if (!speakCam) {
+      speakCam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 } }, audio: false });
+      $("speakVideo").srcObject = speakCam; $("speakVideo").hidden = false;
+      btn.textContent = "Record (6 s)"; msg.textContent = "Camera on. Tap Record, then sign your reply."; return;
+    }
+    const mimeType = pickVideoMime(), chunks = [];
+    const rec = new MediaRecorder(speakCam, mimeType ? { mimeType, videoBitsPerSecond: 1_000_000 } : undefined);
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const done = new Promise(r => rec.onstop = r); rec.start(); btn.disabled = true;
+    for (let i = 6; i > 0; i--) { msg.textContent = `Signing… ${i}`; await new Promise(r => setTimeout(r, 1000)); }
+    rec.stop(); await done; btn.disabled = false; stopSpeakCam();
+    const blob = new Blob(chunks, { type: (rec.mimeType || "video/webm").split(";")[0] });
+    msg.textContent = "Reading your signing with IRIS 5…";
+    const job = await api("/sign/translations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ model: "iris.5.glimpse", input: { data: await blobToB64(blob), mime_type: blob.type },
+        hint: "A Deaf person's short reply to a hearing person nearby or at the door: I'm Deaf, one moment, please write it down, come in, I'll be right there, thank you, wait, yes, no." }) });
+    const res = await pollJob("/sign/translations", job.id, progressText(msg, "Reading your signing"));
+    const text = (res.text || (res.segments || []).map(x => x.text).join(" ")).trim();
+    if (!text) { msg.textContent = "I couldn't read the signing. Try again with your hands in the frame."; return; }
+    $("speakText").value = text;
+    lastSign = { text, segId: (res.segments || []).length === 1 ? res.segments[0].id : null };
+    msg.textContent = "Check the words, fix them if needed, then tap Say it out loud. Fixes help Sign-Speak learn.";
+  } catch (e) { btn.disabled = false; stopSpeakCam(); msg.textContent = "Signing failed: " + e.message; }
+};
+
 $("askBtn").onclick = openAsk;
 $("askRec").onclick = askRecord;
 $("askClose").onclick = closeAsk;
