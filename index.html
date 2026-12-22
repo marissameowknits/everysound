@@ -252,7 +252,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 02:45</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 02:50</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -1010,9 +1010,10 @@ function classify(win, now, forced = false) {
   // While the TV is on, its speech, music and faint effects go under the TV card.
   if (tvOn) {
     let changed = false;
+    groups.delete(TV_KEY);
     for (const [k, g] of [...groups]) if (tvAbsorbs(k, g, forced, thr)) {
       groups.delete(k); pend.delete(k);
-      if (!TV_SPEECH.test(k) && !isSpeech(k) && !TV_MUSIC.test(k) && g.score >= cfg.sens * 0.7 && !tvBg.has(k)) { tvBg.delete(k); tvBg.add(k); changed = true; }
+      if (k !== TV_KEY && !TV_SPEECH.test(k) && !isSpeech(k) && !TV_MUSIC.test(k) && g.score >= cfg.sens * 0.7 && !tvBg.has(k)) { tvBg.delete(k); tvBg.add(k); changed = true; }
       if (tvEv) { tvEv.lastSeen = now; }
     }
     for (const [k, ev] of [...active]) if (!ev.tvCard && (ev.speech || TV_MUSIC.test(k)) && !important(ev)) {
