@@ -252,7 +252,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 02:20</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 02:45</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -433,6 +433,16 @@
   </form>
 </dialog>
 
+<dialog id="signCam" aria-label="Signing camera" style="width:100vw;height:100vh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;padding:0;background:#000;color:#fff">
+  <div style="position:relative;width:100%;height:100%">
+    <video id="signCamVideo" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;transform:scaleX(-1)"></video>
+    <div id="signCamFrame" style="position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 0 #ef4444;transition:box-shadow .2s"></div>
+    <div id="signCamTop" role="status" aria-live="assertive" style="position:absolute;top:0;left:0;right:0;padding:18px 16px;text-align:center;font:700 24px/1.25 var(--font);background:rgba(0,0,0,.65)"></div>
+    <div id="signCamCount" aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 140px/1 var(--font);color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.8);pointer-events:none"></div>
+    <button id="signCamBtn" type="button" style="position:absolute;left:16px;right:16px;bottom:calc(24px + env(safe-area-inset-bottom));min-height:64px;font-size:22px;font-weight:700;border-radius:16px;background:#fff;color:#000"></button>
+  </div>
+</dialog>
+
 <dialog id="speak">
   <form method="dialog">
     <h2 style="margin-top:0">Speak for me</h2>
@@ -460,7 +470,7 @@
     <p class="hint">Sign a question to the camera, like WHAT THAT?, SOMEONE KNOCK?, DOORBELL?, CAR REPORT, or LISTEN START.</p>
     <video id="askVideo" playsinline muted autoplay></video>
     <div class="row" style="justify-content:flex-start">
-      <button id="askRec" type="button" class="primary">Record (up to 6 s)</button>
+      <button id="askRec" type="button" class="primary">Sign a question</button>
     </div>
     <div id="askMsg" class="hint" role="status"></div>
     <div id="askOut"></div>
@@ -1395,18 +1405,8 @@ $("guideSign").onclick = async () => {
   const btn = $("guideSign"), msg = $("guideMsg");
   if (!cfg.apiKey) { msg.textContent = "Signing needs your Sign-Speak key in Settings."; return; }
   try {
-    if (!guideCam) {
-      guideCam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 } }, audio: false });
-      $("guideVideo").srcObject = guideCam; $("guideVideo").hidden = false;
-      btn.textContent = "Record (up to 6 s)"; msg.textContent = "Camera on. Tap Record, then sign your question."; return;
-    }
-    const mimeType = pickVideoMime(), chunks = [];
-    const rec = new MediaRecorder(guideCam, mimeType ? { mimeType, videoBitsPerSecond: 1_000_000 } : undefined);
-    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-    const done = new Promise(r => rec.onstop = r); rec.start(); btn.disabled = true;
-    for (let i = 6; i > 0; i--) { msg.textContent = `Signing… ${i}`; await new Promise(r => setTimeout(r, 1000)); }
-    rec.stop(); await done; btn.disabled = false; btn.textContent = "Sign it"; stopGuideCam();
-    const blob = new Blob(chunks, { type: (rec.mimeType || "video/webm").split(";")[0] });
+    const blob = await captureSigning("Sign your question");
+    if (!blob) { msg.textContent = ""; return; }
     msg.textContent = "Reading your signing with IRIS 5…";
     const job = await api("/sign/translations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
       body: JSON.stringify({ model: "iris.5.glimpse", input: { data: await blobToB64(blob), mime_type: blob.type },
@@ -1414,7 +1414,7 @@ $("guideSign").onclick = async () => {
     const res = await pollJob("/sign/translations", job.id, progressText(msg, "Reading your signing"));
     msg.textContent = "";
     guideAsk((res.text || (res.segments || []).map(x => x.text).join(" ")).trim() || "(couldn't read the signing)");
-  } catch (e) { btn.disabled = false; btn.textContent = "Sign it"; stopGuideCam(); msg.textContent = /permission|notallowed|notfound|notreadable/i.test(e.name + e.message) ? camErr(e) : "Signing failed: " + e.message; }
+  } catch (e) { btn.disabled = false; msg.textContent = /permission|notallowed|notfound|notreadable/i.test(e.name + e.message) ? camErr(e) : "Signing failed: " + e.message; }
 };
 
 // First-run tour
@@ -2390,12 +2390,8 @@ async function transcribeEvent(ev) {
 let camStream = null, camRec = null;
 async function openAsk() {
   $("askOut").innerHTML = ""; $("askMsg").textContent = "";
+  $("askVideo").hidden = true;
   $("ask").showModal();
-  try {
-    camStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
-    $("askVideo").srcObject = camStream;
-  } catch (e) { $("askMsg").textContent = camErr(e); }
 }
 function closeAsk() {
   if (camRec && camRec.state === "recording") camRec.stop();
@@ -2408,20 +2404,11 @@ function pickVideoMime() {
   return "";
 }
 async function askRecord() {
-  const btn = $("askRec"), msg = $("askMsg");
-  if (camRec && camRec.state === "recording") { camRec.stop(); return; }
-  if (!camStream) { msg.textContent = "No camera."; return; }
+  const msg = $("askMsg");
   if (!cfg.apiKey) { msg.textContent = "Add your Sign-Speak key in Settings first."; return; }
-  const mimeType = pickVideoMime(), chunks = [];
-  camRec = new MediaRecorder(camStream, mimeType ? { mimeType, videoBitsPerSecond: 1_000_000 } : undefined);
-  camRec.ondataavailable = e => e.data.size && chunks.push(e.data);
-  const done = new Promise(r => camRec.onstop = r);
-  camRec.start();
-  btn.textContent = "Stop";
-  let left = 6; msg.textContent = `Signing… ${left}`;
-  const tick = setInterval(() => { left--; msg.textContent = `Signing… ${left}`; if (left <= 0 && camRec.state === "recording") camRec.stop(); }, 1000);
-  await done; clearInterval(tick); btn.textContent = "Record (up to 6 s)";
-  const blob = new Blob(chunks, { type: (camRec.mimeType || "video/webm").split(";")[0] });
+  let blob;
+  try { blob = await captureSigning("Sign your question"); } catch (e) { msg.textContent = camErr(e); return; }
+  if (!blob) { msg.textContent = ""; return; }
   msg.textContent = "Reading your signing with IRIS 5…";
   try {
     const job = await api("/sign/translations", {
@@ -2492,6 +2479,42 @@ for (const q of QUICK) { const b = document.createElement("button"); b.type = "b
   b.onclick = () => { $("speakText").value = q; lastSign = null; sayOutLoud(); }; $("speakQuick").append(b); }
 $("speakVoice").value = store.get("speakVoice", "default-female");
 $("speakVoice").onchange = e => store.set("speakVoice", e.target.value);
+// Full-screen signing camera: big preview, "Get ready 3, 2, 1", then a red frame and a
+// big seconds-left count while recording, with a buzz at start and end. Returns the video, or null if canceled.
+function captureSigning(title, seconds = 8) {
+  return new Promise(async (resolve, reject) => {
+    const d = $("signCam"), v = $("signCamVideo"), top = $("signCamTop"), count = $("signCamCount"), btn = $("signCamBtn"), frame = $("signCamFrame");
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 } }, audio: false }); }
+    catch (e) { return reject(e); }
+    let done = false, rec = null, timer = 0;
+    const chunks = [];
+    const finish = blob => {
+      if (done) return; done = true; clearInterval(timer);
+      stream.getTracks().forEach(t => t.stop()); frame.style.boxShadow = "inset 0 0 0 0 #ef4444"; count.textContent = "";
+      if (d.open) d.close(); resolve(blob);
+    };
+    d.onclose = () => { if (!done) { if (rec && rec.state === "recording") rec.stop(); finish(null); } };
+    v.srcObject = stream; d.showModal();
+    top.style.background = "rgba(0,0,0,.65)"; top.textContent = title + ". Get ready.";
+    Object.assign(count.style, { alignItems: "center", justifyContent: "center", fontSize: "140px", padding: "0" });
+    btn.textContent = "Cancel"; btn.onclick = () => finish(null);
+    for (let i = 3; i > 0; i--) { if (done) return; count.textContent = i; await new Promise(r => setTimeout(r, 1000)); }
+    if (done) return;
+    const mimeType = pickVideoMime();
+    rec = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 1_000_000 } : undefined);
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    rec.onstop = () => { navigator.vibrate && navigator.vibrate([100, 80, 100]);
+      finish(chunks.length ? new Blob(chunks, { type: (rec.mimeType || "video/webm").split(";")[0] }) : null); };
+    rec.start(); navigator.vibrate && navigator.vibrate(250);
+    frame.style.boxShadow = "inset 0 0 0 12px #ef4444";
+    top.style.background = "#b91c1c"; top.textContent = "RECORDING. Sign now.";
+    btn.textContent = "Done signing"; btn.onclick = () => rec.state === "recording" && rec.stop();
+    Object.assign(count.style, { alignItems: "flex-start", justifyContent: "flex-end", fontSize: "56px", padding: "90px 24px 0 0" });   // out of the way of your hands
+    let left = seconds; count.textContent = left;
+    timer = setInterval(() => { left--; if (left > 0) count.textContent = left; else { clearInterval(timer); rec.state === "recording" && rec.stop(); } }, 1000);
+  });
+}
 // Plain-language camera errors (Chrome says only "Permission denied").
 function camErr(e) {
   if (e && (e.name === "NotAllowedError" || /permission/i.test(e.message)))
@@ -2543,29 +2566,21 @@ $("speakSign").onclick = async () => {
   const btn = $("speakSign"), msg = $("speakMsg");
   if (!cfg.apiKey) { msg.textContent = "Signing needs your Sign-Speak key in Settings."; return; }
   try {
-    if (!speakCam) {
-      speakCam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 } }, audio: false });
-      $("speakVideo").srcObject = speakCam; $("speakVideo").hidden = false;
-      btn.textContent = "Record (6 s)"; msg.textContent = "Camera on. Tap Record, then sign your reply."; return;
-    }
-    const mimeType = pickVideoMime(), chunks = [];
-    const rec = new MediaRecorder(speakCam, mimeType ? { mimeType, videoBitsPerSecond: 1_000_000 } : undefined);
-    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-    const done = new Promise(r => rec.onstop = r); rec.start(); btn.disabled = true;
-    for (let i = 6; i > 0; i--) { msg.textContent = `Signing… ${i}`; await new Promise(r => setTimeout(r, 1000)); }
-    rec.stop(); await done; btn.disabled = false; stopSpeakCam();
-    const blob = new Blob(chunks, { type: (rec.mimeType || "video/webm").split(";")[0] });
+    const blob = await captureSigning("Sign your reply");
+    if (!blob) { msg.textContent = "Signing canceled."; return; }
+    btn.disabled = true;
     msg.textContent = "Reading your signing with IRIS 5…";
     const job = await api("/sign/translations", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
       body: JSON.stringify({ model: "iris.5.glimpse", input: { data: await blobToB64(blob), mime_type: blob.type },
         hint: "A Deaf person's short reply to a hearing person nearby or at the door: I'm Deaf, one moment, please write it down, come in, I'll be right there, thank you, wait, yes, no." }) });
     const res = await pollJob("/sign/translations", job.id, progressText(msg, "Reading your signing"));
+    btn.disabled = false;
     const text = (res.text || (res.segments || []).map(x => x.text).join(" ")).trim();
     if (!text) { msg.textContent = "I couldn't read the signing. Try again with your hands in the frame."; return; }
     $("speakText").value = text;
     lastSign = { text, segId: (res.segments || []).length === 1 ? res.segments[0].id : null };
     msg.textContent = "Check the words, fix them if needed, then tap Say it out loud. Fixes help Sign-Speak learn.";
-  } catch (e) { btn.disabled = false; stopSpeakCam(); msg.textContent = /permission|notallowed|notfound|notreadable/i.test(e.name + e.message) ? camErr(e) : "Signing failed: " + e.message; }
+  } catch (e) { btn.disabled = false; msg.textContent = /permission|notallowed|notfound|notreadable/i.test(e.name + e.message) ? camErr(e) : "Signing failed: " + e.message; }
 };
 
 $("askBtn").onclick = openAsk;
