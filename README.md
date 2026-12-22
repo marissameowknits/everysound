@@ -48,7 +48,7 @@ EverySound is a phone app for Deaf and hard-of-hearing people that names **each 
 | Fixing captions and signed replies (Good / Fix), so Sign-Speak's models improve | `POST /v1/feedback` (segment rating and correction) |
 | Signer choices in Settings | `GET /v1/avatars` (every signer the key can use, so new ones appear automatically) |
 
-Sound detection runs on the phone. Audio is never saved; only speech clips (for captions) and signed questions (for translation) are sent to Sign-Speak. The Sign-Speak key and taught sounds stay on the device.
+Sound detection runs on the phone. Audio is never saved; only speech clips (for captions), signing you record (for translation) and replies you choose to say out loud are sent to Sign-Speak. The Sign-Speak key and taught sounds stay on the device.
 
 ## Built with
 
