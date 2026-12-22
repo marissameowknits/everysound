@@ -252,7 +252,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 01:20</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 01:55</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -703,7 +703,7 @@ function sliceHist(fromSample, toSample) {   // absolute sample numbers
   for (let i = 0; i < n; i++) out[i] = hist[(fromSample + i) % HIST];
   return out;
 }
-let running = false, t0 = 0;
+let running = false, t0 = 0, listenT0 = 0;
 const pend = new Map();
 const vecs = [];   // recent per-window score fingerprints
 let skipped = 0, checked = 0;   // battery saver stats
@@ -738,7 +738,7 @@ async function start() {
     procNode.onaudioprocess = onAudio;
     srcNode.connect(procNode);
     procNode.connect(ctx.destination);   // needed in Safari for the processor to run
-    t0 = performance.now();
+    t0 = performance.now(); listenT0 = t0;
     running = true; listenStart = listenStart || Date.now(); lastTouch = Date.now(); startBatt();
     toggleBtn.textContent = "Stop"; toggleBtn.className = "stop";
     setStatus("Listening. Each separate sound gets its own card."); quietStatus();
@@ -752,6 +752,7 @@ function stop() {
   setDark(false);
   running = false;
   tvEnd(); tvHist.length = 0; clearTimeout(tvCapT);
+  if (steadyEv) steadyEnd(performance.now()); steadyHist.length = 0;
   for (const ev of [...active.values()]) closeEvent(ev);
   procNode && procNode.disconnect(); srcNode && srcNode.disconnect();
   stream && stream.getTracks().forEach(t => t.stop());
@@ -784,7 +785,8 @@ function onAudio(e) {
   // Battery saver: when nothing is going on and the room is at its normal level, don't run the model,
   // and check at most once a second. Sudden sounds (drops, knocks) still trigger right away.
   const idle = cfg.saverOn && !onsetDue && active.size === 0 && rms < bgLevel * 2.5;
-  if (idle) { skipped++; return; }
+  if (idle && now - steadyCheckT < 3000) { skipped++; return; }
+  if (idle) steadyCheckT = now;
   const hop = cfg.saverOn && active.size === 0 ? HOP_MS * 2 : HOP_MS;
   if (filled < WINDOW || (!onsetDue && now - lastHop < hop)) return;
   checked++;
@@ -799,6 +801,53 @@ function downsample(buf, from, to) {
   const ratio = from / to, out = new Float32Array(Math.floor(buf.length / ratio));
   for (let i = 0; i < out.length; i++) out[i] = buf[Math.floor(i * ratio)];
   return out;
+}
+
+// ---------- Steady machines: heater, AC, fan turning on and off ----------
+// Fan and hum sounds are steady, so instead of a new "hum" card every second, one card says
+// when the machine turned on, then how long it ran and when it turned off. A taught sound
+// (like "Heater") gives the card its name.
+const HVAC = /^(mechanical fan|air conditioning|hum|whir|white noise|pink noise|rumble|electric fan|fan|air)$/i;
+const STEADY_KEY = "Heating, AC or fan";
+const steadyHist = []; let steadyEv = null, steadyCheckT = 0;
+function steadyTrack(vec, now) {
+  let sc = 0; for (const [k, v] of Object.entries(vec)) if (HVAC.test(k)) sc = Math.max(sc, v);
+  steadyHist.push({ t: now, sc });
+  while (steadyHist.length && now - steadyHist[0].t > 10000) steadyHist.shift();
+  const recent = ms => steadyHist.filter(h => now - h.t <= ms);
+  if (!steadyEv) {
+    const w = recent(8000);
+    if (w.length >= 10 && now - w[0].t >= 7000 && w.filter(h => h.sc >= 0.12).length / w.length >= 0.7) steadyStart(now);
+  } else {
+    const w = recent(6000);
+    if (w.length >= 6 && now - w[0].t >= 5000 && w.filter(h => h.sc < 0.05).length / w.length >= 0.8) steadyEnd(now);
+    else if (w.length && w[w.length - 1].sc >= 0.04) steadyEv.lastSeen = now;
+  }
+}
+function steadyStart(now) {
+  if (isMuted(STEADY_KEY)) { steadyEv = { muted: true }; return; }
+  // Taught sound? Compare the last 8 s with each one.
+  const v = avgVec(now - 8000, now) || {};
+  let name = STEADY_KEY, bs = 0;
+  for (const pr of profiles.filter(p => p.vec)) { const c = cosine(v, pr.vec); if (c > bs && c >= 0.75) { bs = c; name = pr.name; } }
+  openEvent({ score: 0.9, raw: new Map(Object.entries(v).filter(([k]) => HVAC.test(k))), info: { key: STEADY_KEY, icon: "", alert: false } }, now - 8000, new Map());
+  steadyEv = active.get(STEADY_KEY); if (!steadyEv) return;
+  steadyEv.steady = true; steadyEv.machine = name; steadyEv.wall = new Date(Date.now() - 8000);
+  if (bs) steadyEv.taught = { name, sure: Math.round(bs * 100) };
+  const already = performance.now() - listenT0 < 20000; steadyEv.already = already;   // it was running before listening started
+  steadyEv.name = name + (already ? " running" : " turned on"); steadyEv.el.querySelector(".name").textContent = steadyEv.name;
+  steadyEv.describe = (already ? "Already running when listening started." : `Started at ${steadyEv.wall.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} and still running.`) + (bs ? "" : " Teach your heater or AC in the Teach tab so this card uses its name.");
+  updateCard(steadyEv); say(steadyEv.name);
+}
+function steadyEnd(now) {
+  const ev = steadyEv; steadyEv = null;
+  if (!ev || ev.muted) return;
+  active.delete(STEADY_KEY);
+  const ranMs = ev.lastSeen - ev.startMs, ran = ranMs < 90000 ? `${Math.round(ranMs / 1000)} s` : `${Math.round(ranMs / 60000)} min`;
+  const off = new Date(Date.now() - (now - ev.lastSeen));
+  ev.name = `${ev.machine} ran ${ran}`; ev.el.querySelector(".name").textContent = ev.name;
+  ev.describe = `${ev.already ? "Was running when listening started" : "Turned on at " + ev.wall.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, turned off at ${off.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`;
+  closeEvent(ev); say(`${ev.machine} turned off`);
 }
 
 // ---------- TV detection ----------
@@ -914,7 +963,7 @@ function classify(win, now, forced = false) {
   for (const r of results) for (const c of (r.classifications[0]?.categories || []))
     vec[c.categoryName] = Math.max(vec[c.categoryName] || 0, c.score);
   vecs.push({ t: now, vec }); while (vecs.length && now - vecs[0].t > 15000) vecs.shift();
-  tvTrack(vec, now);
+  tvTrack(vec, now); steadyTrack(vec, now);
   for (const r of results) for (const c of (r.classifications[0]?.categories || [])) {
     if (c.score < 0.06) continue;
     const raw = c.categoryName;
@@ -947,6 +996,7 @@ function classify(win, now, forced = false) {
   // Ignored sounds (speech/TV, or anything the user muted) get no card,
   // and while they play the bar for other sounds is lowered, since they drown them out.
   let mask = 0;
+  for (const [k, g] of [...groups]) if ([...g.raw.keys()].every(l => HVAC.test(l)) && !carMode) { groups.delete(k); pend.delete(k); }
   // While the TV is on, its speech, music and faint effects go under the TV card.
   if (tvOn) {
     let changed = false;
@@ -983,7 +1033,7 @@ function classify(win, now, forced = false) {
   }
   if (tvEv) { tvEv.lastSeen = now; updateCard(tvEv); }   // the TV card stays open until the TV goes quiet for 20 s
   for (const ev of [...active.values()]) {
-    if (ev.tvCard) continue;
+    if (ev.tvCard || ev.steady) continue;
     if (now - ev.lastSeen > END_AFTER_MS) closeEvent(ev);
     else if (ev.speech && now - ev.startMs > MAX_SPEECH_MS) {
       closeEvent(ev);
@@ -1273,6 +1323,7 @@ const HELP = [
   [/happening now|big panel|current sound|right now/, "Turn on the Happening now panel in More, then Settings, then Advanced. It shows the current sound in big letters at the top, how long ago it started, and buttons to show it in ASL or name it.", ["settings"]],
   [/save|share|export|spreadsheet|csv|log|send.*(mechanic|vet|landlord)|record of/, "Open the Summary tab, pick a time range, then tap Share to send the summary as text, or Save spreadsheet for a file with every sound, time, loudness, your ratings and what was said. It opens in Google Sheets or Excel.", ["summary"]],
   [/speak for me|talk for me|say (it|something) out loud|reply|answer the door|hearing person|text to speech/, "Open More, then Speak for me. Sign or type your reply, or tap a quick phrase like \"I'm Deaf. Please give me a moment.\", and the phone says it out loud with Sign-Speak's voice. Show big puts your reply on the whole screen.", ["speak"]],
+  [/heater|heating|furnace|\bac\b|air condition|\bfan\b|hum|turn(ed)? (on|off)/, "Steady machines like a heater, AC or fan get one card: \"turned on\" when they start, then \"ran 14 min\" with the on and off times when they stop. Teach your heater in the Teach tab (record about 5 seconds while it runs) and the card uses its name, like \"Heater turned on\".", ["teach"]],
   [/easy mode|low vision|elder|older|senior|grand(ma|pa|parent)|hard to (see|read)|can.?t (see|read)|big(ger)? buttons|simpl(e|er)|too small/, "Easy mode makes everything bigger and clearer with one switch: bigger text and buttons, bold easy-to-read letters, stronger contrast, slower and stronger alert flashes, and fewer extras on cards. Find it at the top of More, then Settings. The phone's own screen reader (TalkBack) also reads each new sound out.", ["easy", "settings"]],
   [/text size|font size|too big|too small|bigger text|smaller text|zoom/, "Open Settings. Under Basics, slide Text size left for smaller text or right for bigger text, from 70% to 150%. It changes as you slide, and Save keeps it.", ["settings"]],
   [/font|typeface|bold|letter spacing|spacing/, "Open Settings. Under Basics, slide Font to try different fonts, Boldness to make text lighter or bolder, and Letter spacing to spread letters out. The preview line changes as you slide. Save keeps it.", ["settings"]],
@@ -1758,6 +1809,7 @@ function checkVoice(ev) {
 
 function closeEvent(ev) {
   active.delete(ev.groupKey || ev.name);
+  if (ev.steady && ev === steadyEv) { steadyEnd(performance.now()); return; }
   setTimeout(() => buzz(ev), 0);   // after relabeling (taught sound, drop check), give its own feel
   ev.endMs = ev.lastSeen + HOP_MS;
   ev.vec = avgVec(ev.startMs - 100, ev.endMs + 100);   // kept so the card can be named later
@@ -2148,7 +2200,7 @@ const SPECIFIC = {
 };
 const KEEP_GROUP = /^(Something dropped or fell|Someone coughed|Speech)$/;
 function specificTitle(ev) {
-  if (ev.tvCard || ev.unsure || ev.taught || ev.relabeledFrom || ev.car || ev.notSpeech || KEEP_GROUP.test(ev.groupKey || "")) return;
+  if (ev.tvCard || ev.steady || ev.unsure || ev.taught || ev.relabeledFrom || ev.car || ev.notSpeech || KEEP_GROUP.test(ev.groupKey || "")) return;
   let best = null, bs = 0;
   for (const [l, v] of ev.heard) { const n = SPECIFIC[l.toLowerCase()]; if (n && v > bs) { bs = v; best = n; } }
   if (best && ev.name !== best) { ev.name = best; ev.el.querySelector(".name").textContent = best; }   // tracking stays under the group name
@@ -2157,7 +2209,7 @@ function updateCard(ev) {
   if (!ev.el) return;
   specificTitle(ev);
   const ms = (ev.endMs || performance.now()) - ev.startMs;
-  const dur = !ev.endMs ? "now" : ms < 1000 ? "quick" : `${Math.round(ms / 1000)} s`;
+  const dur = !ev.endMs ? (ev.steady ? "running" : "now") : ms < 1000 ? "quick" : ms >= 90000 ? `${Math.round(ms / 60000)} min` : `${Math.round(ms / 1000)} s`;
   const loudShort = { "Loud, likely close by": "loud, close by", "Clear, likely in this room": "in this room", "Faint, maybe farther away or another room": "faint, far away" }[ev.loud] || "";
   ev.el.querySelector(".meta").textContent =
     `${ev.wall.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${dur}${loudShort ? " · " + loudShort : ""}`;
