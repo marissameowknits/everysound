@@ -36,7 +36,7 @@ EverySound is a phone app for Deaf and hard-of-hearing people that names **each 
 - The **Guide** answers about 40 common questions, typed or signed, and has buttons that change settings for you.
 
 **Make it yours**
-- **Easy mode** for low vision and older users (one tap with the Easy mode button at the top; Menu, then Easy mode to switch back): a simpler screen with one big card for the latest sound (red for alerts, kept up for 30 seconds), and only a few big buttons: Show in ASL, Reply out loud for the door, Start listening, Earlier and Menu. It also uses bold Atkinson Hyperlegible letters, stronger contrast and slower, stronger alert flashes. TalkBack reads each new sound aloud, and alerts right away.
+- **Easy mode** for low vision and older users (one tap on the red Easy mode button, and one tap on Leave Easy mode to switch back): a simpler screen with one big card for the latest sound (red for alerts, kept up for 30 seconds), and only a few big buttons: Show in ASL, Reply out loud for the door, Start listening, Earlier and Menu. It also uses bold Atkinson Hyperlegible letters, stronger contrast and slower, stronger alert flashes. TalkBack reads each new sound aloud, and alerts right away.
 - Themes (Night, Clear high-contrast, Now), custom accent and background colors with automatic readable text, text size (70% to 150%), font (including Atkinson Hyperlegible and Lexend), boldness and letter spacing.
 - Battery saver: a black screen while listening (alerts still appear in red), skipping quiet moments, and a battery-use meter.
 
