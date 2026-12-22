@@ -51,6 +51,8 @@
   header > button:not(#toggle) { padding:8px 4px; min-width:42px; flex:1; font-size:15px; white-space:nowrap; }
   header h1 { flex-basis:100%; }
   header { gap:6px !important; } header h1 { font-size:19px !important; }
+  header > button#easyBtn { position:absolute; right:16px; top:calc(10px + env(safe-area-inset-top)); flex:none; min-width:0; min-height:0; height:32px; padding:0 12px;
+    font-size:14px; font-weight:700; background:var(--soft); color:var(--text); border:1px solid var(--accent); }
   #toggle { order:10; flex-basis:100%; padding:14px; font-size:18px; border-radius:16px; }
   button { font:inherit; border:0; border-radius:12px; padding:10px 14px; cursor:pointer;
     background:var(--card); color:var(--text); }
@@ -185,6 +187,7 @@
   <button id="carBtn" hidden aria-pressed="false">Car</button>
   <button id="teachBtn" hidden>Teach</button>
   <button id="settingsBtn" hidden>Settings</button>
+  <button id="easyBtn" type="button" aria-label="Turn on Easy mode: one big card and big buttons">Easy mode</button>
   <button id="toggle" class="primary">Start listening</button>
 </header>
 <section id="easyView" aria-label="Easy mode">
@@ -208,6 +211,7 @@
     <div class="row"><button>Close</button></div>
   </form>
 </dialog>
+<button id="easySwitch" type="button" hidden>Easy mode</button>
 <button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">Install EverySound as an app</button>
 <div id="status" role="status">Tap Start. Each sound shows up as its own card.</div>
 <div id="awayBanner" hidden style="margin:8px 16px 0;padding:10px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--accent)">
@@ -285,6 +289,7 @@
 <dialog id="more">
   <form method="dialog">
     <h2 style="margin-top:0">More</h2>
+    <button type="button" class="moreItem" id="easyItem" data-go="easySwitch"><strong id="easyState">Easy mode: Off</strong><span id="easyHint">One big card and a few big buttons</span></button>
     <button type="button" class="moreItem" data-go="speakBtn"><strong>Speak for me</strong><span>Sign or type a reply, and the phone says it out loud</span></button>
     <button type="button" class="moreItem" data-go="askBtn"><strong>Ask in ASL</strong><span>Sign a question, like WHAT THAT?</span></button>
     <button type="button" class="moreItem" data-go="beepBtn"><strong>Beep counter</strong><span>Count beeps for troubleshooting, then look them up</span></button>
@@ -293,7 +298,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 18:50</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 19:00</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -1381,7 +1386,7 @@ const HELP = [
   [/save|share|export|spreadsheet|csv|log|send.*(mechanic|vet|landlord)|record of/, "Open the Summary tab, pick a time range, then tap Share to send the summary as text, or Save spreadsheet for a file with every sound, time, loudness, your ratings and what was said. It opens in Google Sheets or Excel.", ["summary"]],
   [/speak for me|talk for me|say (it|something) out loud|reply|answer the door|hearing person|text to speech/, "Open More, then Speak for me. Sign or type your reply, or tap a quick phrase like \"I'm Deaf. Please give me a moment.\", and the phone says it out loud with Sign-Speak's voice. Show big puts your reply on the whole screen.", ["speak"]],
   [/heater|heating|furnace|\bac\b|air condition|\bfan\b|hum|turn(ed)? (on|off)/, "Steady machines like a heater, AC or fan get one card: \"turned on\" when they start, then \"ran 14 min\" with the on and off times when they stop. Teach your heater in the Teach tab (record about 5 seconds while it runs) and the card uses its name, like \"Heater turned on\".", ["teach"]],
-  [/easy mode|low vision|elder|older|senior|grand(ma|pa|parent)|hard to (see|read)|can.?t (see|read)|big(ger)? buttons|simpl(e|er)|too small/, "Easy mode switches to a simpler screen: one big card for the latest sound, with big Show in ASL, Start listening, Earlier and Menu buttons. Alerts turn the card red. It also uses bold easy-to-read letters, stronger contrast and slower, stronger flashes. Turn it on or off in Menu (or More), then Settings. The phone's own screen reader (TalkBack) also reads each new sound out.", ["easy", "settings"]],
+  [/easy mode|low vision|elder|older|senior|grand(ma|pa|parent)|hard to (see|read)|can.?t (see|read)|big(ger)? buttons|simpl(e|er)|too small/, "Easy mode switches to a simpler screen: one big card for the latest sound, with big Show in ASL, Start listening, Earlier and Menu buttons. Alerts turn the card red. It also uses bold easy-to-read letters, stronger contrast and slower, stronger flashes. Turn it on with the Easy mode button at the top of the regular screen. To turn it off, tap Menu, then Easy mode at the top. The phone's own screen reader (TalkBack) also reads each new sound out.", ["easy", "settings"]],
   [/text size|font size|too big|too small|bigger text|smaller text|zoom/, "Open Settings. Under Basics, slide Text size left for smaller text or right for bigger text, from 70% to 150%. It changes as you slide, and Save keeps it.", ["settings"]],
   [/font|typeface|bold|letter spacing|spacing/, "Open Settings. Under Basics, slide Font to try different fonts, Boldness to make text lighter or bolder, and Letter spacing to spread letters out. The preview line changes as you slide. Save keeps it.", ["settings"]],
   [/color|colour|accent|background color|customi[sz]e.*(look|color)/, "Open Settings, then under Basics pick an Accent color and a Background color. Text and cards adjust so they stay readable, and you'll get a warning if a color is hard to see. Reset goes back to your theme's colors.", ["settings"]],
@@ -2672,7 +2677,16 @@ function ezSync() {
 }
 new MutationObserver(ezSync).observe($("toggle"), { childList: true, characterData: true, subtree: true });
 $("ezToggle").onclick = () => $("toggle").click();
-$("ezMenu").onclick = () => $("tabMore").click();
+// One tap in and out of Easy mode: the Easy mode button on the regular screen, and the first item in More.
+function setEasy(on) {
+  cfg.easy = on; store.set("easy", on); $("easyOn").checked = on; applyEasy(); ezSync();
+  say(on ? "Easy mode on" : "Easy mode off");
+}
+function easyLabels() { $("easyState").textContent = cfg.easy ? "Easy mode: On" : "Easy mode: Off"; $("easyHint").textContent = cfg.easy ? "Tap to go back to the regular screen" : "One big card and a few big buttons"; }
+$("easyBtn").onclick = () => setEasy(true);
+$("easySwitch").onclick = () => setEasy(!cfg.easy);
+$("tabMore").addEventListener("click", easyLabels);
+$("ezMenu").onclick = () => { easyLabels(); $("tabMore").click(); };
 $("ezReply").onclick = () => { $("speakText").value = "I'll be right there."; lastSign = null; $("speakBtn").click(); };
 $("ezEarlier").onclick = () => {
   const box = $("ezItems"); box.innerHTML = "";
