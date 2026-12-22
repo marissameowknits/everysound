@@ -252,7 +252,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 01:55</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 02:20</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -1414,7 +1414,7 @@ $("guideSign").onclick = async () => {
     const res = await pollJob("/sign/translations", job.id, progressText(msg, "Reading your signing"));
     msg.textContent = "";
     guideAsk((res.text || (res.segments || []).map(x => x.text).join(" ")).trim() || "(couldn't read the signing)");
-  } catch (e) { btn.disabled = false; btn.textContent = "Sign it"; stopGuideCam(); msg.textContent = "Signing failed: " + e.message; }
+  } catch (e) { btn.disabled = false; btn.textContent = "Sign it"; stopGuideCam(); msg.textContent = /permission|notallowed|notfound|notreadable/i.test(e.name + e.message) ? camErr(e) : "Signing failed: " + e.message; }
 };
 
 // First-run tour
@@ -2395,7 +2395,7 @@ async function openAsk() {
     camStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
     $("askVideo").srcObject = camStream;
-  } catch (e) { $("askMsg").textContent = "Camera didn't start: " + e.message; }
+  } catch (e) { $("askMsg").textContent = camErr(e); }
 }
 function closeAsk() {
   if (camRec && camRec.state === "recording") camRec.stop();
@@ -2492,6 +2492,14 @@ for (const q of QUICK) { const b = document.createElement("button"); b.type = "b
   b.onclick = () => { $("speakText").value = q; lastSign = null; sayOutLoud(); }; $("speakQuick").append(b); }
 $("speakVoice").value = store.get("speakVoice", "default-female");
 $("speakVoice").onchange = e => store.set("speakVoice", e.target.value);
+// Plain-language camera errors (Chrome says only "Permission denied").
+function camErr(e) {
+  if (e && (e.name === "NotAllowedError" || /permission/i.test(e.message)))
+    return "The camera is blocked for EverySound. In Chrome: ⋮ → Settings → Site settings → Camera, then allow marissameowknits.github.io. If you installed the app: press and hold its icon → App info → Permissions → Camera → Allow. Then close and reopen EverySound.";
+  if (e && e.name === "NotFoundError") return "No camera was found on this phone.";
+  if (e && e.name === "NotReadableError") return "Another app is using the camera. Close it and try again.";
+  return e ? e.message : "Camera didn't start.";
+}
 function stopSpeakCam() { speakCam && speakCam.getTracks().forEach(t => t.stop()); speakCam = null; $("speakVideo").hidden = true; $("speakSign").textContent = "Sign it"; }
 $("speakBtn").onclick = () => { $("speakMsg").textContent = ""; $("speak").showModal(); };
 $("speakClose").onclick = () => $("speak").close();
@@ -2557,7 +2565,7 @@ $("speakSign").onclick = async () => {
     $("speakText").value = text;
     lastSign = { text, segId: (res.segments || []).length === 1 ? res.segments[0].id : null };
     msg.textContent = "Check the words, fix them if needed, then tap Say it out loud. Fixes help Sign-Speak learn.";
-  } catch (e) { btn.disabled = false; stopSpeakCam(); msg.textContent = "Signing failed: " + e.message; }
+  } catch (e) { btn.disabled = false; stopSpeakCam(); msg.textContent = /permission|notallowed|notfound|notreadable/i.test(e.name + e.message) ? camErr(e) : "Signing failed: " + e.message; }
 };
 
 $("askBtn").onclick = openAsk;
