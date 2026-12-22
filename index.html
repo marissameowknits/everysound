@@ -132,11 +132,26 @@
   #profileList li span { flex:1; }
   #profileList li small { color:var(--muted); display:block; }
   .empty { color:var(--muted); text-align:center; padding:40px 20px; }
+  /* Easy mode: bigger, bolder, higher contrast, fewer extras */
+  :root.easy { --muted:var(--text); }
+  :root.easy button { min-height:56px; font-size:18px; }
+  :root.easy .ev { padding:16px; border-width:3px; }
+  :root.easy .ev .name { font-size:26px; }
+  :root.easy .ev .meta { font-size:17px; }
+  :root.easy .ev .mainacts button { min-height:60px; font-size:19px; }
+  :root.easy .ev .detailsBtn { font-size:17px; min-height:48px; text-decoration:underline; }
+  :root.easy .ev.live { outline:none; }
+  :root.easy #now, :root.easy .ev .bar { display:none; }
+  :root.easy #tabs button { min-height:64px; font-size:14px; padding:6px 2px; }
+  :root.easy label, :root.easy .hint { font-size:16px; }
+  :root.easy .moreItem strong { font-size:21px; }
+  :root.easy .moreItem span { font-size:16px; }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
 </style>
 </head>
 <body>
 <div id="flash" aria-hidden="true"></div>
+<div id="announce" class="sr" aria-live="polite"></div><div id="announceNow" class="sr" aria-live="assertive"></div>
 <div id="dark" hidden role="button" tabindex="0" aria-label="Dark screen, listening" style="position:fixed;inset:0;z-index:15;background:#000;color:#3a3a3a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;font:16px var(--font)">
   <div id="darkAlert" style="font-size:30px;font-weight:700;color:#ff4d6d"></div>
   <div id="darkLast" style="font-size:18px;color:#5a5a5a"></div>
@@ -187,7 +202,7 @@
   </div>
 </section>
 <div id="now" aria-label="Sounds happening now"></div>
-<ul id="log" aria-live="polite">
+<ul id="log">
   <li class="empty">No sounds yet.</li>
 </ul>
 
@@ -235,7 +250,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-21 23:50</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 00:10</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -245,6 +260,8 @@
     <h2 style="margin-top:0">Settings</h2>
     <section class="sgroup">
       <h3>Basics</h3>
+      <label style="color:var(--text);font-size:17px"><input id="easyOn" type="checkbox"> <strong>Easy mode</strong></label>
+      <div class="hint">Bigger text and buttons, bold easy-to-read letters, stronger contrast, slower and stronger alert flashes, and fewer extras on each card. Good for low vision and older users.</div>
       <details id="keyBox">
         <summary>Sign-Speak key: <span id="keyState"></span></summary>
         <label for="apiKey">Publishable key (s8k_pk_…)</label>
@@ -509,6 +526,7 @@ const cfg = {
   sens: store.get("sens", 0.3),
   autoSpeech: store.get("autoSpeech", true),
   vibrate: store.get("vibrate", true),
+  easy: store.get("easy", false),
   hideSpeech: store.get("hideSpeech", false),
   theme: store.get("theme", "night"), fontPick: store.get("fontPick", 0), fontWeight: store.get("fontWeight", 400), fontSpace: store.get("fontSpace", 0), textSize: store.get("textSize", 100), accent: store.get("accent", null), customBg: store.get("customBg", null), nowOn: store.get("nowOn", false), saverOn: store.get("saverOn", false),
   quietOn: store.get("quietOn", false), quietFrom: store.get("quietFrom", "22:00"), quietTo: store.get("quietTo", "07:00"),
@@ -983,6 +1001,7 @@ function renderMuted() {
 // ---------- Guide: first-run tour + help that can change settings for you ----------
 // Actions the guide can do for the user.
 const ACT = {
+  easy:    ["Turn on Easy mode", () => { cfg.easy = true; store.set("easy", true); applyEasy(); return "Done. Easy mode is on. You can turn it off in More, then Settings."; }],
   start:   ["Start listening", () => { closeGuideAll(); if (!running) start(); }],
   settings:["Open Settings", () => { closeGuideAll(); $("settingsBtn").click(); }],
   less:    ["Make it less sensitive", () => setSens(+1)],
@@ -1108,6 +1127,7 @@ const HELP = [
   [/loud|close|far|distance|another room|how near/, "Each card says how loud the sound was compared with the room's normal background: loud and likely close by, clear and likely in this room, or faint and maybe farther away. It's a rough guide, since a quiet sound nearby and a loud one far away can seem alike.", []],
   [/happening now|big panel|current sound|right now/, "Turn on the Happening now panel in More, then Settings, then Advanced. It shows the current sound in big letters at the top, how long ago it started, and buttons to show it in ASL or name it.", ["settings"]],
   [/save|share|export|spreadsheet|csv|log|send.*(mechanic|vet|landlord)|record of/, "Open the Summary tab, pick a time range, then tap Share to send the summary as text, or Save spreadsheet for a file with every sound, time, loudness, your ratings and what was said. It opens in Google Sheets or Excel.", ["summary"]],
+  [/easy mode|low vision|elder|older|senior|grand(ma|pa|parent)|hard to (see|read)|can.?t (see|read)|big(ger)? buttons|simpl(e|er)|too small/, "Easy mode makes everything bigger and clearer with one switch: bigger text and buttons, bold easy-to-read letters, stronger contrast, slower and stronger alert flashes, and fewer extras on cards. Find it at the top of More, then Settings. The phone's own screen reader (TalkBack) also reads each new sound out.", ["easy", "settings"]],
   [/text size|font size|too big|too small|bigger text|smaller text|zoom/, "Open Settings. Under Basics, slide Text size left for smaller text or right for bigger text, from 70% to 150%. It changes as you slide, and Save keeps it.", ["settings"]],
   [/font|typeface|bold|letter spacing|spacing/, "Open Settings. Under Basics, slide Font to try different fonts, Boldness to make text lighter or bolder, and Letter spacing to spread letters out. The preview line changes as you slide. Save keeps it.", ["settings"]],
   [/color|colour|accent|background color|customi[sz]e.*(look|color)/, "Open Settings, then under Basics pick an Accent color and a Background color. Text and cards adjust so they stay readable, and you'll get a warning if a color is hard to see. Reset goes back to your theme's colors.", ["settings"]],
@@ -1203,6 +1223,7 @@ $("guideSign").onclick = async () => {
 // First-run tour
 const TOUR = [
   ["Welcome to EverySound", "EverySound shows each sound around you as its own card, with a specific name, like \"Something dropped\" instead of a general \"noise\".", null],
+  ["Easy mode", "Want bigger text and buttons, bold letters and stronger contrast? Easy mode does all of that with one switch. You can change it anytime in More, then Settings.", "easy"],
   ["Start listening", "Tap the big Start listening button at the top and allow the microphone. Keep the app open and the screen on while it listens.", null],
   ["Read a card", "Each card has the sound's name, the time, how long it lasted and how loud it was. ASL plays it in sign. Details shows more. Cards marked Unclear are only a guess.", null],
   ["Fix and quiet cards", "Tap Right or Wrong on a card. Wrong lets you type what it really was, so the app learns. In Details, Ignore hides sounds you don't care about, like a fan.", null],
@@ -1888,6 +1909,13 @@ function durText(ev) {
   return ms < 1000 ? "under 1 s" : (ms / 1000).toFixed(1) + " s";
 }
 
+// Screen readers (TalkBack): announce each new card once, alerts right away.
+let sayT = 0;
+function say(text, now) {
+  const el = $(now ? "announceNow" : "announce"); el.textContent = "";
+  clearTimeout(sayT); sayT = setTimeout(() => { el.textContent = text; }, 50);
+}
+let cardUid = 0;
 function buildCard(ev) {
   const empty = logEl.querySelector(".empty"); if (empty) empty.remove();
   const li = document.createElement("li");
@@ -1918,6 +1946,11 @@ function buildCard(ev) {
       </div>
     </div>`;
   li.querySelector(".name").textContent = ev.name;
+  const nid = "cardname" + (++cardUid); li.querySelector(".name").id = nid;
+  for (const [a, lab] of [["asl", "Show in ASL"], ["right", "Right name"], ["wrong", "Wrong name"], ["details", "Details"]]) {
+    const b = li.querySelector(`[data-a="${a}"]`); b.setAttribute("aria-describedby", nid); if (a !== "details") b.setAttribute("aria-label", lab);
+  }
+  if (!ev.alert) say(ev.name);
   li.querySelector('[data-a="asl"]').onclick = () => showASL(ev);
   li.querySelector('[data-a="name"]').onclick = function () { this.remove(); nameThisSound(ev); };
   li.querySelector('[data-a="mute"]').onclick = () => {
@@ -2039,11 +2072,13 @@ function buzz(ev) {
   const v = vibeFor(ev); if (v && !ev.buzzed) { ev.buzzed = true; navigator.vibrate(v); }
 }
 function notifyAlert(ev) {
+  say("Alert: " + ev.name, true);
   if (!cfg.vibrate) return;
   ev.buzzed = false; buzz(ev);
   if (navigator.vibrate && !vibeFor(ev)) navigator.vibrate([400, 150, 400, 150, 400]);
   const f = $("flash"); let n = 0;
-  const blink = () => { f.style.opacity = n % 2 ? 0 : 0.7; if (++n < 6) setTimeout(blink, 180); else f.style.opacity = 0; };
+  const on = cfg.easy ? 0.9 : 0.7, ms = cfg.easy ? 500 : 180, times = cfg.easy ? 8 : 6;
+  const blink = () => { f.style.opacity = n % 2 ? 0 : on; if (++n < times) setTimeout(blink, ms); else f.style.opacity = 0; };
   blink();
 }
 
@@ -2368,8 +2403,16 @@ function fixAccentText() {
   let c = a; for (let t = 0.1; t <= 1 && contrast(c, b) < 4.5; t += 0.1) c = mix(a, toward, t);
   st.setProperty("--accentText", c);
 }
+// Easy mode: one switch for bigger, bolder, higher-contrast screens. While Settings is open,
+// the checkbox previews it live; Close without Save puts it back.
+function easyLive() { const c = document.getElementById("easyOn"); return dlg.open && c ? c.checked : cfg.easy; }
+function applyEasy() {
+  document.documentElement.classList.toggle("easy", easyLive());
+  applyTextSize(dlg.open ? +$("textSize").value : cfg.textSize);
+  applyFont(dlg.open ? +$("fontPick").value : cfg.fontPick, dlg.open ? +$("fontWeight").value : cfg.fontWeight, dlg.open ? +$("fontSpace").value : cfg.fontSpace);
+}
 // Text size: scales the whole app, pop-up screens included.
-function applyTextSize(pct) { document.body.style.zoom = pct / 100; $("textSizeVal") && ($("textSizeVal").textContent = pct + "%"); }
+function applyTextSize(pct) { document.body.style.zoom = (easyLive() ? Math.max(pct, 130) : pct) / 100; $("textSizeVal") && ($("textSizeVal").textContent = pct + "%"); }
 applyTextSize(cfg.textSize);
 $("textSize").oninput = e => applyTextSize(+e.target.value);   // live preview
 
@@ -2409,7 +2452,9 @@ const FONTS = [
 const WEIGHTS = { 300: "Light", 400: "Normal", 500: "Medium", 600: "Semi-bold", 700: "Bold" };
 const SPACES = [0, 0.02, 0.04, 0.06, 0.08];
 function applyFont(pick, weight, space) {
-  const st = document.documentElement.style, f = FONTS[pick] || FONTS[0];
+  const st = document.documentElement.style;
+  if (easyLive()) { if (!pick) pick = 2; weight = Math.max(weight, 700); }   // Atkinson Hyperlegible, bold
+  const f = FONTS[pick] || FONTS[0];
   if (f[1]) { st.setProperty("--font", f[1]); st.setProperty("--head", f[1]); } else { st.removeProperty("--font"); st.removeProperty("--head"); }
   document.body.style.fontWeight = weight;
   document.body.style.letterSpacing = SPACES[space] ? SPACES[space] + "em" : "";
@@ -2430,9 +2475,11 @@ function applyTheme(t) {
 }
 applyTheme(cfg.theme);
 applyColors();
+applyEasy();
+$("easyOn").onchange = applyEasy;
 setTimeout(renderNow, 0);
 $("theme").onchange = e => { applyTheme(e.target.value); applyColors(); showColorPickers(); };   // live preview while choosing
-dlg.addEventListener("close", () => { applyTheme(cfg.theme); applyColors(); applyTextSize(cfg.textSize); applyFont(cfg.fontPick, cfg.fontWeight, cfg.fontSpace); for (const k of ["touched", "reset"]) { delete $("accentPick").dataset[k]; delete $("bgPick").dataset[k]; } });   // Close without Save puts the old theme back
+dlg.addEventListener("close", () => { applyTheme(cfg.theme); applyColors(); setTimeout(applyEasy, 0); for (const k of ["touched", "reset"]) { delete $("accentPick").dataset[k]; delete $("bgPick").dataset[k]; } });   // Close without Save puts the old theme back
 // Tab bar and More sheet
 function setTab(id) { for (const b of document.querySelectorAll("#tabs button")) b.removeAttribute("aria-current"); $(id).setAttribute("aria-current", "page"); }
 $("tabSounds").onclick = () => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); setTab("tabSounds"); scrollTo({ top: 0, behavior: "smooth" }); };
@@ -2455,7 +2502,7 @@ $("settingsBtn").onclick = () => {
   $("apiKey").value = cfg.apiKey; $("avatar").value = cfg.avatar;
   $("aslBg").value = cfg.aslBg; $("aslBgColor").value = cfg.aslBgColor;
   $("sens").value = levelFor(cfg.sens); showSens(levelFor(cfg.sens));
-  $("autoSpeech").checked = cfg.autoSpeech; $("vibrate").checked = cfg.vibrate;
+  $("autoSpeech").checked = cfg.autoSpeech; $("vibrate").checked = cfg.vibrate; $("easyOn").checked = cfg.easy;
   $("hideSpeech").checked = cfg.hideSpeech; renderMuted();
   $("vibeList").innerHTML = ""; VIBES.forEach(([, n, d]) => { const li = document.createElement("li"); li.textContent = `${n}: ${d}`; $("vibeList").append(li); });
   dlg.showModal();
@@ -2476,7 +2523,7 @@ $("saveSettings").onclick = () => {
   if (cfg.apiKey.startsWith("s8k_sk_"))
     alert("That is a secret key. Use a publishable key (s8k_pk_…) in a phone app.");
   cfg.avatar = $("avatar").value; cfg.aslBg = $("aslBg").value; cfg.aslBgColor = $("aslBgColor").value; cfg.sens = SENS[+$("sens").value - 1][0];
-  cfg.autoSpeech = $("autoSpeech").checked; cfg.vibrate = $("vibrate").checked;
+  cfg.autoSpeech = $("autoSpeech").checked; cfg.vibrate = $("vibrate").checked; cfg.easy = $("easyOn").checked;
   cfg.hideSpeech = $("hideSpeech").checked;
   if ($("accentPick").dataset.reset) { cfg.accent = null; cfg.customBg = null; }
   if ($("accentPick").dataset.touched) cfg.accent = $("accentPick").value;
@@ -2486,7 +2533,7 @@ $("saveSettings").onclick = () => {
   cfg.theme = $("theme").value; cfg.nowOn = $("nowOn").checked; cfg.saverOn = $("saverOn").checked;
   cfg.quietOn = $("quietOn").checked; cfg.quietFrom = $("quietFrom").value || "22:00"; cfg.quietTo = $("quietTo").value || "07:00";
   for (const k of Object.keys(cfg)) store.set(k, cfg[k]);
-  quietStatus(); renderNow();
+  quietStatus(); renderNow(); setTimeout(applyEasy, 0);
 };
 toggleBtn.onclick = () => running ? stop() : start();
 
