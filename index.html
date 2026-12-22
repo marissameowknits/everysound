@@ -142,6 +142,26 @@
   :root.easy .ev .detailsBtn { font-size:17px; min-height:48px; text-decoration:underline; }
   :root.easy .ev.live { outline:none; }
   :root.easy #now, :root.easy .ev .bar { display:none; }
+  /* Easy mode screen: one big card for the latest sound and a few big buttons */
+  #easyView { display:none; }
+  :root.easy #easyView { display:flex; flex-direction:column; gap:10px; padding:10px 14px 20px; }
+  :root.easy header, :root.easy #status, :root.easy #awayBanner, :root.easy #nowPanel, :root.easy #log, :root.easy #tabs, :root.easy #carPanel { display:none !important; }
+  #ezTitle { font:800 20px/1.2 var(--head); text-align:center; margin:2px 0 0; }
+  #ezStatus { font-size:16px; font-weight:700; text-align:center; }
+  #ezCard { background:var(--card); border:4px solid var(--line); border-radius:26px; padding:18px 16px; min-height:22vh;
+            display:flex; flex-direction:column; justify-content:center; text-align:center; gap:10px; }
+  #ezCard.alert { background:#b91c1c; border-color:#fff; color:#fff; }
+  #ezCard.alert #ezKicker, #ezCard.alert #ezWhen, #ezCard.alert #ezDetail { color:#fff; }
+  #ezKicker { font-size:18px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--accent); }
+  #ezName { font:800 36px/1.12 var(--head); overflow-wrap:anywhere; }
+  #ezWhen { font-size:19px; font-weight:700; }
+  #ezDetail { font-size:18px; line-height:1.35; }
+  #ezVideo video { width:100%; border-radius:16px; margin-top:8px; background:#000; }
+  #ezActs, #ezRow { display:flex; gap:12px; }
+  :root.easy #ezActs button { flex:1; min-height:62px; font-size:19px; font-weight:700; padding:6px; }
+  :root.easy #ezToggle { min-height:72px; font-size:24px; font-weight:800; }
+  :root.easy #ezRow button { flex:1; min-height:56px; font-size:17px; padding:4px; }
+  :root.easy #ezItems button { display:block; width:100%; text-align:left; margin:8px 0; min-height:66px; font-size:20px; }
   :root.easy #tabs button { min-height:64px; font-size:14px; padding:6px 2px; }
   :root.easy label, :root.easy .hint { font-size:16px; }
   :root.easy .moreItem strong { font-size:21px; }
@@ -167,6 +187,27 @@
   <button id="settingsBtn" hidden>Settings</button>
   <button id="toggle" class="primary">Start listening</button>
 </header>
+<section id="easyView" aria-label="Easy mode">
+  <h1 id="ezTitle">EverySound</h1>
+  <div id="ezStatus" role="status">Not listening. Tap Start listening.</div>
+  <div id="ezCard">
+    <div id="ezKicker">Latest sound</div>
+    <div id="ezName">No sounds yet</div>
+    <div id="ezWhen"></div>
+    <div id="ezDetail"></div>
+    <div id="ezVideo"></div>
+  </div>
+  <div id="ezActs"><button id="ezASL" type="button">Show in ASL</button><button id="ezReply" type="button" hidden>Reply out loud</button></div>
+  <button id="ezToggle" type="button" class="primary">Start listening</button>
+  <div id="ezRow"><button id="ezEarlier" type="button">Earlier</button><button id="ezMenu" type="button">Menu</button></div>
+</section>
+<dialog id="ezList">
+  <form method="dialog">
+    <h2 style="margin-top:0">Earlier sounds</h2>
+    <div id="ezItems"></div>
+    <div class="row"><button>Close</button></div>
+  </form>
+</dialog>
 <button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">Install EverySound as an app</button>
 <div id="status" role="status">Tap Start. Each sound shows up as its own card.</div>
 <div id="awayBanner" hidden style="margin:8px 16px 0;padding:10px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--accent)">
@@ -252,7 +293,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 14:10</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 18:50</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -263,7 +304,7 @@
     <section class="sgroup">
       <h3>Basics</h3>
       <label style="color:var(--text);font-size:17px"><input id="easyOn" type="checkbox"> <strong>Easy mode</strong></label>
-      <div class="hint">Bigger text and buttons, bold easy-to-read letters, stronger contrast, slower and stronger alert flashes, and fewer extras on each card. Good for low vision and older users.</div>
+      <div class="hint">A simpler screen: one big card for the latest sound and a few big buttons. Also bold easy-to-read letters, stronger contrast and slower, stronger alert flashes. Good for low vision and older users.</div>
       <details id="keyBox">
         <summary>Sign-Speak key: <span id="keyState"></span></summary>
         <label for="apiKey">Publishable key (s8k_pk_…)</label>
@@ -1340,7 +1381,7 @@ const HELP = [
   [/save|share|export|spreadsheet|csv|log|send.*(mechanic|vet|landlord)|record of/, "Open the Summary tab, pick a time range, then tap Share to send the summary as text, or Save spreadsheet for a file with every sound, time, loudness, your ratings and what was said. It opens in Google Sheets or Excel.", ["summary"]],
   [/speak for me|talk for me|say (it|something) out loud|reply|answer the door|hearing person|text to speech/, "Open More, then Speak for me. Sign or type your reply, or tap a quick phrase like \"I'm Deaf. Please give me a moment.\", and the phone says it out loud with Sign-Speak's voice. Show big puts your reply on the whole screen.", ["speak"]],
   [/heater|heating|furnace|\bac\b|air condition|\bfan\b|hum|turn(ed)? (on|off)/, "Steady machines like a heater, AC or fan get one card: \"turned on\" when they start, then \"ran 14 min\" with the on and off times when they stop. Teach your heater in the Teach tab (record about 5 seconds while it runs) and the card uses its name, like \"Heater turned on\".", ["teach"]],
-  [/easy mode|low vision|elder|older|senior|grand(ma|pa|parent)|hard to (see|read)|can.?t (see|read)|big(ger)? buttons|simpl(e|er)|too small/, "Easy mode makes everything bigger and clearer with one switch: bigger text and buttons, bold easy-to-read letters, stronger contrast, slower and stronger alert flashes, and fewer extras on cards. Find it at the top of More, then Settings. The phone's own screen reader (TalkBack) also reads each new sound out.", ["easy", "settings"]],
+  [/easy mode|low vision|elder|older|senior|grand(ma|pa|parent)|hard to (see|read)|can.?t (see|read)|big(ger)? buttons|simpl(e|er)|too small/, "Easy mode switches to a simpler screen: one big card for the latest sound, with big Show in ASL, Start listening, Earlier and Menu buttons. Alerts turn the card red. It also uses bold easy-to-read letters, stronger contrast and slower, stronger flashes. Turn it on or off in Menu (or More), then Settings. The phone's own screen reader (TalkBack) also reads each new sound out.", ["easy", "settings"]],
   [/text size|font size|too big|too small|bigger text|smaller text|zoom/, "Open Settings. Under Basics, slide Text size left for smaller text or right for bigger text, from 70% to 150%. It changes as you slide, and Save keeps it.", ["settings"]],
   [/font|typeface|bold|letter spacing|spacing/, "Open Settings. Under Basics, slide Font to try different fonts, Boldness to make text lighter or bolder, and Letter spacing to spread letters out. The preview line changes as you slide. Save keeps it.", ["settings"]],
   [/color|colour|accent|background color|customi[sz]e.*(look|color)/, "Open Settings, then under Basics pick an Accent color and a Background color. Text and cards adjust so they stay readable, and you'll get a warning if a color is hard to see. Reset goes back to your theme's colors.", ["settings"]],
@@ -1426,7 +1467,7 @@ $("guideSign").onclick = async () => {
 // First-run tour
 const TOUR = [
   ["Welcome to EverySound", "EverySound shows each sound around you as its own card, with a specific name, like \"Something dropped\" instead of a general \"noise\".", null],
-  ["Easy mode", "Want bigger text and buttons, bold letters and stronger contrast? Easy mode does all of that with one switch. You can change it anytime in More, then Settings.", "easy"],
+  ["Easy mode", "Want a simpler screen? Easy mode shows one big card for the latest sound, with big buttons, bold letters and strong contrast. You can change it anytime in More, then Settings.", "easy"],
   ["Start listening", "Tap the big Start listening button at the top and allow the microphone. Keep the app open and the screen on while it listens.", null],
   ["Read a card", "Each card has the sound's name, the time, how long it lasted and how loud it was. ASL plays it in sign. Details shows more. Cards marked Unclear are only a guess.", null],
   ["Fix and quiet cards", "Tap Right or Wrong on a card. Wrong lets you type what it really was, so the app learns. In Details, Ignore hides sounds you don't care about, like a fan.", null],
@@ -2155,6 +2196,7 @@ function buildCard(ev) {
     const b = li.querySelector(`[data-a="${a}"]`); b.setAttribute("aria-describedby", nid); if (a !== "details") b.setAttribute("aria-label", lab);
   }
   if (!ev.alert) say(ev.name);
+  setTimeout(() => ezPick(ev), 0);   // after the card is in the list
   if (/knock|doorbell|ding-dong/i.test(ev.groupKey || ev.name)) {   // answer the door with Speak for me
     const r = document.createElement("button"); r.type = "button"; r.textContent = "Reply";
     r.setAttribute("aria-label", "Reply out loud"); r.style.cssText = "width:100%;margin-top:10px;min-height:44px";
@@ -2218,6 +2260,7 @@ function specificTitle(ev) {
   if (best && ev.name !== best) { ev.name = best; ev.el.querySelector(".name").textContent = best; }   // tracking stays under the group name
 }
 function updateCard(ev) {
+  if (ev === ezEv) setTimeout(ezRender, 0);
   if (!ev.el) return;
   specificTitle(ev);
   const ms = (ev.endMs || performance.now()) - ev.startMs;
@@ -2599,6 +2642,64 @@ $("askBtn").onclick = openAsk;
 $("askRec").onclick = askRecord;
 $("askClose").onclick = closeAsk;
 $("ask").addEventListener("close", () => { camStream && camStream.getTracks().forEach(t => t.stop()); camStream = null; });
+
+// ---------- Easy mode screen ----------
+let ezEv = null;
+const ezAgo = d => { const m = Math.round((Date.now() - d) / 60000); return m < 1 ? "Just now" : m === 1 ? "1 minute ago" : m < 60 ? `${m} minutes ago` : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
+const ezAlert = ev => !!(ev && (ev.alert || /alarm|siren|smoke|fire|carbon/i.test(ev.name)));
+function ezLatest() { for (let i = eventLog.length - 1; i >= 0; i--) { const e = eventLog[i]; if (!e.absorbed && !e.quiet && e.el && e.el.isConnected) return e; } return null; }
+function ezPick(ev) {   // a new card: show it, but keep an alert up for 30 s unless a new alert comes
+  if (ezEv && ezAlert(ezEv) && !ezAlert(ev) && Date.now() - ezEv.wall < 30000 && !ezEv.absorbed) return;
+  if (ezEv !== ev) $("ezVideo").innerHTML = "";
+  ezEv = ev; ezRender();
+}
+function ezRender() {
+  if (ezEv && (ezEv.absorbed || !ezEv.el || !ezEv.el.isConnected)) { ezEv = ezLatest(); $("ezVideo").innerHTML = ""; }
+  const ev = ezEv, al = ezAlert(ev);
+  $("ezCard").classList.toggle("alert", al);
+  $("ezKicker").textContent = !ev ? "Latest sound" : al ? "Alert" : "Latest sound";
+  $("ezName").textContent = ev ? ev.name.replace(/^Unclear sound, maybe: /, "Maybe: ") : "No sounds yet";
+  $("ezWhen").textContent = ev ? (ev.endMs ? ezAgo(ev.wall) : "Happening now") : "";
+  $("ezDetail").textContent = ev ? (ev.transcript ? `“${ev.transcript}”` : ev.describe || "") : (running ? "Sounds will show up here." : "");
+  $("ezASL").disabled = !ev;
+  $("ezReply").hidden = !(ev && /knock|doorbell|ding-dong/i.test(ev.groupKey || ev.name));
+}
+setInterval(() => { if (cfg.easy) ezRender(); }, 15000);
+function ezSync() {
+  $("ezToggle").textContent = running ? "Stop listening" : "Start listening";
+  $("ezStatus").textContent = running ? "Listening for sounds." : "Not listening. Tap Start listening.";
+  ezRender();
+}
+new MutationObserver(ezSync).observe($("toggle"), { childList: true, characterData: true, subtree: true });
+$("ezToggle").onclick = () => $("toggle").click();
+$("ezMenu").onclick = () => $("tabMore").click();
+$("ezReply").onclick = () => { $("speakText").value = "I'll be right there."; lastSign = null; $("speakBtn").click(); };
+$("ezEarlier").onclick = () => {
+  const box = $("ezItems"); box.innerHTML = "";
+  const list = eventLog.filter(e => !e.absorbed && !e.quiet && e.el && e.el.isConnected).slice(-12).reverse();
+  if (!list.length) box.textContent = "No sounds yet.";
+  for (const e of list) {
+    const b = document.createElement("button"); b.type = "button";
+    const nm = document.createElement("div"); nm.textContent = e.name; nm.style.fontWeight = "800";
+    const tm = document.createElement("div"); tm.textContent = e.wall.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); tm.style.cssText = "font-size:16px;opacity:.85";
+    b.append(nm, tm); b.setAttribute("aria-label", `${e.name}, ${tm.textContent}`);
+    if (ezAlert(e)) b.style.cssText = "background:#b91c1c;color:#fff";
+    b.onclick = () => { $("ezVideo").innerHTML = ""; ezEv = e; ezRender(); $("ezList").close(); };
+    box.append(b);
+  }
+  $("ezList").showModal();
+};
+$("ezASL").onclick = async () => {
+  const ev = ezEv, btn = $("ezASL"); if (!ev) return;
+  btn.disabled = true;
+  try {
+    const url = await makeASL(ev.transcript || ev.name, progressText(btn, "Making ASL"));
+    if (ev !== ezEv) return;
+    const v = document.createElement("video"); v.src = url; v.controls = true; v.autoplay = true; v.muted = true; v.playsInline = true; v.loop = true;
+    $("ezVideo").innerHTML = ""; $("ezVideo").append(v);
+  } catch (e) { $("ezDetail").textContent = "ASL video failed: " + e.message; }
+  finally { btn.disabled = !ezEv; btn.textContent = "Show in ASL"; }
+};
 
 async function showASL(ev) {
   const btn = ev.el.querySelector('[data-a="asl"]');
