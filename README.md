@@ -10,6 +10,7 @@ EverySound is a phone app for Deaf and hard-of-hearing people that names **each 
 - Every separate sound gets a card with its specific name, time, how long it lasted, and how loud it was compared with the room ("loud, close by," "faint, far away").
 - Sounds happening at the same time (eating while the TV is on) get separate cards. Labels the model gives to one sound at the same instant (a snap also scoring "Hands" and "Speech") are merged into one card.
 - Weak guesses are shown as guesses: "Unclear sound, maybe: …"
+- **TV detection:** when speech, music and effects mix for about 15 seconds, one "TV or video playing" card stands for the TV. Speech and faint effects from the show go under it instead of making their own cards, while knocks, doorbells, alarms and drops still get their own. **Caption the TV** sends the last 8 seconds to Sign-Speak every 8 seconds while people talk.
 - **Drop vs. cough check:** a dropped object reaches full loudness within a few milliseconds and often bounces, while a cough builds up over tens of milliseconds. When the model and the sound's shape disagree, the shape wins and the card explains why.
 - **Voice check:** real speech has a voice pitch (vocal cords repeating 80 to 400 times a second). Rustling paper and handling noise don't, so they are not called speech, and they are not sent for captions.
 - **Baby cries** are described by how they sound (intense and high with few pauses, on-and-off, or steady), never by a guessed reason. **Meows** are described as short or long, rising or falling, and how many times.

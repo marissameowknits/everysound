@@ -252,7 +252,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 00:40</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 01:20</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -751,6 +751,7 @@ async function start() {
 function stop() {
   setDark(false);
   running = false;
+  tvEnd(); tvHist.length = 0; clearTimeout(tvCapT);
   for (const ev of [...active.values()]) closeEvent(ev);
   procNode && procNode.disconnect(); srcNode && srcNode.disconnect();
   stream && stream.getTracks().forEach(t => t.stop());
@@ -800,6 +801,109 @@ function downsample(buf, from, to) {
   return out;
 }
 
+// ---------- TV detection ----------
+// A TV, radio or video mixes speech with music and effects for a long time. When the last 15-30 s
+// look like that, one "TV or video playing" card stands for it: speech from the show and faint
+// background effects go under that card instead of each getting their own. Sudden, loud or
+// important sounds (knock, doorbell, alarm, a drop) still get their own cards.
+const TV_KEY = "TV or radio", TV_TITLE = "TV or video playing";
+const TV_SPEECH = /^speech$|conversation|narration|male speech|female speech|child speech|babbling|chatter|hubbub/i;
+const TV_MUSIC = /^(music|television|radio|soundtrack music|theme music|background music|pop music|electronic music|orchestra|musical instrument|sound effect|jingle \(music\)|video game music|ambient music)$/i;
+const tvHist = []; let tvOn = false, tvEv = null, tvLast = 0;
+const tvBg = new Set();
+function tvTrack(vec, now) {
+  let sp = 0, mu = 0, tvl = 0;
+  for (const [k, v] of Object.entries(vec)) {
+    if (TV_SPEECH.test(k)) sp = Math.max(sp, v);
+    if (TV_MUSIC.test(k)) mu = Math.max(mu, v);
+    if (/^(television|radio)$/i.test(k)) tvl = Math.max(tvl, v);
+  }
+  tvHist.push({ t: now, sp, mu, tvl });
+  while (tvHist.length && now - tvHist[0].t > 30000) tvHist.shift();
+  if (sp > 0.15 || mu > 0.1 || tvl > 0.08) tvLast = now;
+  const n = tvHist.length, span = n ? now - tvHist[0].t : 0;
+  const frac = f => tvHist.filter(f).length / n;
+  const looks = n >= 20 && span >= 15000 &&
+    ((frac(h => h.sp > 0.2) >= 0.3 && frac(h => h.mu > 0.1) >= 0.12) || frac(h => h.tvl > 0.08) >= 0.15);
+  if (!tvOn && looks) tvStart(now);
+  else if (tvOn && now - tvLast > 20000) tvEnd();
+}
+function tvStart(now) {
+  tvOn = true; tvBg.clear();
+  // Fold the last 30 s of TV speech and faint guesses into the TV card.
+  for (const ev of eventLog) {
+    if (ev.wall < Date.now() - 30000 || ev.tvCard || ev.absorbed) continue;
+    if (ev.speech || TV_MUSIC.test(ev.groupKey || "") || ((ev.unsure || ev.peak < 0.4) && !important(ev))) {
+      ev.absorbed = true; active.delete(ev.groupKey || ev.name); ev.el && ev.el.remove();
+      if (ev.recording) { ev.notSpeech = true; stopRecording(ev); }
+      if (!ev.speech && !TV_MUSIC.test(ev.groupKey || "")) tvBg.add(ev.name.replace(/^Unclear sound, maybe: /, ""));
+    }
+  }
+  if (isMuted(TV_KEY)) return;   // "Ignore speech and TV": quiet it, but show no card
+  openEvent({ score: 0.9, raw: new Map([["Television", 0.9]]), info: { key: TV_KEY, icon: "", alert: false } }, now, new Map());
+  tvEv = active.get(TV_KEY); if (!tvEv) return;
+  tvEv.tvCard = true; tvEv.name = TV_TITLE; tvEv.el.querySelector(".name").textContent = TV_TITLE;
+  const cap = document.createElement("button"); cap.type = "button"; cap.textContent = "Caption the TV";
+  cap.style.cssText = "width:100%;margin-top:10px;min-height:44px";
+  cap.onclick = () => { tvEv && (tvEv.captionOn = !tvEv.captionOn);
+    cap.textContent = tvEv && tvEv.captionOn ? "Stop TV captions" : "Caption the TV";
+    if (tvEv && tvEv.captionOn) { const b = tvEv.el.querySelector(".transcript"); b.hidden = false; if (!b.textContent) b.textContent = "Captions arrive every few seconds while people talk."; tvCaption(); } };
+  tvEv.el.querySelector(".rate").before(cap);
+  tvDescribe();
+}
+function tvDescribe() {
+  if (!tvEv) return;
+  tvEv.describe = "Speech, music and effects from the show are kept on this card." + (tvBg.size ? " Also heard in it: " + [...tvBg].slice(-6).join(", ") + "." : "");
+  updateCard(tvEv);
+}
+function tvEnd() {
+  tvOn = false;
+  if (tvEv) { tvEv.captionOn = false; active.delete(TV_KEY); tvEv.lastSeen = tvLast; closeEvent(tvEv); tvEv = null; }
+}
+// Should this sound go under the TV card instead of getting its own?
+function tvAbsorbs(key, g, forced, thr) {
+  if (!tvOn || key === TV_KEY) return false;
+  if (g.info.alert || IMPORTANT.test(key)) return false;           // alarms, doorbell, knock, baby…
+  if (forced && g.score >= thr) return false;                         // a sudden real sound in the room
+  if (TV_SPEECH.test(key) || isSpeech(key) || TV_MUSIC.test(key)) return true;
+  return g.score < 0.6;                                               // faint effects in the show
+}
+// Running TV captions: every 8 s, the last 8 s of audio (if people talked) go to Sign-Speak.
+let tvCapBusy = false, tvCapT = 0;
+function wavFrom(x) {
+  const buf = new ArrayBuffer(44 + x.length * 2), d = new DataView(buf);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) d.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, "RIFF"); d.setUint32(4, 36 + x.length * 2, true); w(8, "WAVEfmt "); d.setUint32(16, 16, true);
+  d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, SR, true); d.setUint32(28, SR * 2, true);
+  d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, "data"); d.setUint32(40, x.length * 2, true);
+  for (let i = 0; i < x.length; i++) d.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 32767, true);
+  return new Blob([buf], { type: "audio/wav" });
+}
+async function tvCaption() {
+  clearTimeout(tvCapT);
+  const ev = tvEv; if (!ev || !ev.captionOn || !running) return;
+  tvCapT = setTimeout(tvCaption, 8000);
+  const talked = tvHist.filter(h => performance.now() - h.t < 8000 && h.sp > 0.2).length >= 3;
+  if (tvCapBusy || !talked || !cfg.apiKey) return;
+  tvCapBusy = true;
+  const box = ev.el.querySelector(".transcript");
+  try {
+    const blob = wavFrom(sliceHist(totalSamples - SR * 8, totalSamples));
+    const job = await api("/audio/transcriptions", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ model: "asr.1", language: "en", input: { data: await blobToB64(blob), mime_type: "audio/wav" } }) });
+    const done = await pollJob("/audio/transcriptions", job.id);
+    const text = (done.text || (done.segments || []).map(x => x.text).join(" ")).trim();
+    if (text && ev === tvEv) {
+      if (/^Captions arrive/.test(box.textContent)) box.textContent = "";
+      const line = document.createElement("div"); line.style.margin = "4px 0";
+      line.textContent = `${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}  ${text}`;
+      box.prepend(line); while (box.children.length > 12) box.lastChild.remove();
+      ev.transcript = (text + " " + (ev.transcript || "")).slice(0, 2000);
+    }
+  } catch (e) { if (ev === tvEv) box.prepend(Object.assign(document.createElement("div"), { textContent: "Caption failed: " + e.message })); }
+  finally { tvCapBusy = false; }
+}
+
 // ---------- event segmentation: one card per separate sound ----------
 function classify(win, now, forced = false) {
   let results;
@@ -810,6 +914,7 @@ function classify(win, now, forced = false) {
   for (const r of results) for (const c of (r.classifications[0]?.categories || []))
     vec[c.categoryName] = Math.max(vec[c.categoryName] || 0, c.score);
   vecs.push({ t: now, vec }); while (vecs.length && now - vecs[0].t > 15000) vecs.shift();
+  tvTrack(vec, now);
   for (const r of results) for (const c of (r.classifications[0]?.categories || [])) {
     if (c.score < 0.06) continue;
     const raw = c.categoryName;
@@ -842,6 +947,20 @@ function classify(win, now, forced = false) {
   // Ignored sounds (speech/TV, or anything the user muted) get no card,
   // and while they play the bar for other sounds is lowered, since they drown them out.
   let mask = 0;
+  // While the TV is on, its speech, music and faint effects go under the TV card.
+  if (tvOn) {
+    let changed = false;
+    for (const [k, g] of [...groups]) if (tvAbsorbs(k, g, forced, thr)) {
+      groups.delete(k); pend.delete(k);
+      if (!TV_SPEECH.test(k) && !isSpeech(k) && !TV_MUSIC.test(k) && g.score >= cfg.sens * 0.7 && !tvBg.has(k)) { tvBg.delete(k); tvBg.add(k); changed = true; }
+      if (tvEv) { tvEv.lastSeen = now; }
+    }
+    for (const [k, ev] of [...active]) if (!ev.tvCard && (ev.speech || TV_MUSIC.test(k)) && !important(ev)) {
+      active.delete(k); ev.absorbed = true; ev.el.remove(); if (ev.recording) { ev.notSpeech = true; stopRecording(ev); }
+    }
+    groups.delete(TV_KEY);
+    if (changed) tvDescribe();
+  }
   for (const [k, g] of [...groups]) if (isMuted(k)) { mask = Math.max(mask, g.score); groups.delete(k); }
   for (const [k, ev] of [...active]) if (isMuted(k)) {
     active.delete(k); ev.el.remove();
@@ -862,7 +981,9 @@ function classify(win, now, forced = false) {
   for (const k of [...pend.keys()]) if (!fresh.some(([f]) => f === k)) {
     const n = pend.get(k) - 1; n > 0 ? pend.set(k, n) : pend.delete(k);
   }
+  if (tvEv) { tvEv.lastSeen = now; updateCard(tvEv); }   // the TV card stays open until the TV goes quiet for 20 s
   for (const ev of [...active.values()]) {
+    if (ev.tvCard) continue;
     if (now - ev.lastSeen > END_AFTER_MS) closeEvent(ev);
     else if (ev.speech && now - ev.startMs > MAX_SPEECH_MS) {
       closeEvent(ev);
@@ -1125,7 +1246,7 @@ const HELP = [
   [/wrong|mistake|incorrect|not right|mislabel|called it|said.*(cough|speech)/, "Tap Wrong on the card and type what it really was. The app learns it and uses your name next time. You can also send it as feedback so we can fix it for everyone.", ["feedback"]],
   [/too many|too much|annoying|spam|every little|too sensitive|noisy/, "You can make it less sensitive, so only clear sounds get cards. You can also open Details on any card you don't care about and tap Ignore.", ["less", "hideTV"]],
   [/miss|didn.?t (catch|hear|notice|pick)|not (catch|detect|pick)|quiet|faint|soft/, "You can make it more sensitive so quieter sounds get cards. Keep the phone close to where sounds happen. For one specific sound, teach it in the Teach tab.", ["more", "teach"]],
-  [/tv|television|speech|talk|voice|people talking/, "If speech or the TV takes over, turn on Ignore speech and TV. Speech gets no cards, and the app listens harder for other sounds while it plays.", ["hideTV", "showTV"]],
+  [/tv|television|speech|talk|voice|people talking/, "When a TV, radio or video plays for about 15 seconds, the app shows one \"TV or video playing\" card. Speech, music and faint effects from the show go on that card instead of making their own, and Caption the TV adds captions every few seconds. Knocks, doorbells, alarms and drops still get their own cards. To hide the TV card too, turn on Ignore speech and TV.", ["hideTV", "showTV"]],
   [/ignore|mute|hide|don.?t care|unignore|stop ignoring|undo/, "Open Details on a card and tap Ignore to stop seeing that sound. To undo, open More, then Settings, then Advanced, find Ignored sounds, and tap Stop ignoring.", ["settings"]],
   [/teach|learn|my own|custom|microwave|dryer|washer|oven|beep|appliance|cat|meow|baby|my (dog|cat|baby)/, "Teach the app your own sounds in the Teach tab at the bottom: type a name, tap Record, and make the sound a few times. Beeps are learned by pitch and pattern, other sounds by how they sound. You can also tap Wrong, or Details then Name this sound, on any card.", ["teach"]],
   [/vibrat|buzz|pattern|feel/, "Each important sound has its own vibration pattern, like short-short for the doorbell and three long buzzes for an alarm. See them all in Settings under Vibration patterns. iPhones don't let web apps vibrate; they flash instead.", ["vibOn", "testVib"]],
@@ -1366,7 +1487,7 @@ let darkOn = false, darkAlertUntil = 0;
 function setDark(on) { darkOn = on; $("dark").hidden = !on; if (on) renderDark(); }
 function renderDark() {
   if (!darkOn) return;
-  const last = eventLog.filter(e => !e.quiet).slice(-1)[0];
+  const last = eventLog.filter(e => !e.quiet && !e.absorbed).slice(-1)[0];
   $("darkLast").textContent = last ? `Last: ${last.name}, ${agoText(Date.now() - last.wall.getTime())}` : "";
   $("darkBatt").textContent = battText();
   if (Date.now() > darkAlertUntil) $("darkAlert").textContent = "";
@@ -1401,7 +1522,7 @@ function renderNowPanel() {
     $("npASL").onclick = () => showASL(cur);
     $("npName2").onclick = () => { cur.el.scrollIntoView({ block: "center" }); const b = cur.el.querySelector('[data-a="name"]'); if (b) b.click(); };
   } else {
-    const last = eventLog.filter(e => !e.quiet).slice(-1)[0];
+    const last = eventLog.filter(e => !e.quiet && !e.absorbed).slice(-1)[0];
     panel.style.borderColor = "var(--line)";
     $("npLabel").textContent = running ? "QUIET RIGHT NOW" : "NOT LISTENING";
     $("npLabel").style.color = "var(--muted)";
@@ -1472,7 +1593,7 @@ function renderAccuracy() {
 const eventLog = [];
 let lastTouch = Date.now(), listenStart = null;
 function summarize(sinceMs) {
-  const evs = eventLog.filter(e => e.wall.getTime() >= sinceMs && !isMuted(e.groupKey || e.name));
+  const evs = eventLog.filter(e => e.wall.getTime() >= sinceMs && !e.absorbed && !isMuted(e.groupKey || e.name));
   if (!evs.length) return { text: "No sounds in this time.", rows: [] };
   const by = new Map();
   for (const e of evs) {
@@ -1509,7 +1630,7 @@ $("summaryBtn").onclick = () => openSummary();
 
 // ---------- Save or share the sound log ----------
 function logRows(sinceMs) {
-  return eventLog.filter(e => e.wall.getTime() >= sinceMs && !isMuted(e.groupKey || e.name)).map(e => ({
+  return eventLog.filter(e => e.wall.getTime() >= sinceMs && !e.absorbed && !isMuted(e.groupKey || e.name)).map(e => ({
     date: e.wall.toLocaleDateString(), time: e.wall.toLocaleTimeString(),
     sound: e.name, seconds: e.endMs ? ((e.endMs - e.startMs) / 1000).toFixed(1) : "ongoing",
     sure: Math.round(e.peak * 100), loud: e.loud || "", alert: important(e) ? "yes" : "",
@@ -2027,7 +2148,7 @@ const SPECIFIC = {
 };
 const KEEP_GROUP = /^(Something dropped or fell|Someone coughed|Speech)$/;
 function specificTitle(ev) {
-  if (ev.unsure || ev.taught || ev.relabeledFrom || ev.car || ev.notSpeech || KEEP_GROUP.test(ev.groupKey || "")) return;
+  if (ev.tvCard || ev.unsure || ev.taught || ev.relabeledFrom || ev.car || ev.notSpeech || KEEP_GROUP.test(ev.groupKey || "")) return;
   let best = null, bs = 0;
   for (const [l, v] of ev.heard) { const n = SPECIFIC[l.toLowerCase()]; if (n && v > bs) { bs = v; best = n; } }
   if (best && ev.name !== best) { ev.name = best; ev.el.querySelector(".name").textContent = best; }   // tracking stays under the group name
