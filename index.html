@@ -315,7 +315,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 22:10</p>
+    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 22:30</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -459,11 +459,14 @@
       <option value="60" selected>Last hour</option>
       <option value="180">Last 3 hours</option>
       <option value="0">Since I started listening</option>
+      <option value="-1">Today</option>
+      <option value="1440">Last 24 hours</option>
     </select>
     <div id="sumBody" style="margin-top:10px"></div>
     <div id="sumASL"></div>
     <div id="sumMsg" class="hint" role="status"></div>
     <div id="sumAcc" class="hint" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"></div>
+    <div class="hint" style="margin-top:8px">Summary keeps the last 48 hours on this phone, even after you close the app. <button id="sumClear" type="button" style="font-size:14px;padding:6px 10px;min-height:0;background:transparent;text-decoration:underline;color:var(--accentText, var(--accent))">Clear saved sounds</button></div>
     <div class="row">
       <button id="sumShare" type="button">Share</button>
       <button id="sumCsv" type="button">Save spreadsheet</button>
@@ -814,7 +817,7 @@ async function start() {
     srcNode.connect(procNode);
     procNode.connect(ctx.destination);   // needed in Safari for the processor to run
     t0 = performance.now(); listenT0 = t0;
-    running = true; listenStart = listenStart || Date.now(); lastTouch = Date.now(); startBatt();
+    running = true; listenStart = listenStart || Date.now(); store.set("listenStart", listenStart); lastTouch = Date.now(); startBatt();
     toggleBtn.textContent = "Stop"; toggleBtn.className = "stop";
     setStatus("Listening. Each separate sound gets its own card."); quietStatus();
     keepAwake();
@@ -1191,7 +1194,7 @@ function openEvent(g, now, groups) {
   if (isQuiet() && !important(ev)) { ev.quiet = true; ev.el.hidden = true; }
   if (ev.alert) notifyAlert(ev); else if (!ev.quiet) buzz(ev);
   if (important(ev)) darkAlert(ev);
-  eventLog.push(ev);
+  eventLog.push(ev); saveHistory();
   if (ev.speech && cfg.autoSpeech && cfg.apiKey) startRecording(ev);
 }
 
@@ -1443,7 +1446,7 @@ const HELP = [
   [/avatar|signer|asl video/, "Pick your ASL signer in More, then Settings, and tap Preview to see each one. The ASL button on any card plays that sound or caption as a signing avatar.", ["settings"]],
   [/sensitiv|slider/, "In Settings, slide right for more sensitive (catches faint sounds, more guesses) or left for less sensitive (only clear sounds). Balanced suits most homes.", ["more", "less"]],
   [/update|version|\bold\b|new version/, "The version is shown at the bottom of More. To update, close EverySound completely and reopen it. GitHub can take up to 10 minutes to show a new version.", []],
-  [/delete|remove|forget|clear/, "Delete a taught sound in the Teach tab. Undo an ignored sound in More, then Settings, then Advanced. Sound cards clear when you close the app.", ["teach", "settings"]],
+  [/delete|remove|forget|clear/, "Delete a taught sound in the Teach tab. Undo an ignored sound in More, then Settings, then Advanced. Sound cards clear when you close the app, but Summary keeps the last 48 hours; Clear saved sounds in Summary removes them.", ["teach", "settings"]],
   [/feedback|bug|glitch|report|suggest|idea|broken|crash/, "Open More, then Send feedback, pick a type, and describe what happened. It includes your last 5 cards so we can see the problem.", ["feedback"]],
   [/right|wrong button|rating|rate|accura|how good|score/, "Tap Right or Wrong on each card. EverySound keeps score, and Summary shows how often it's right, overall and for each sound. Wrong also lets you name what it really was, so the app learns.", ["summary"]],
   [/quiet|night|sleep|bedtime|do not disturb|only alerts/, "Quiet hours (in Settings) show and buzz only for alerts, like alarms, a baby crying, knocking or the doorbell, between the times you pick. Everything else still goes into the Summary.", ["settings"]],
@@ -1761,7 +1764,27 @@ function renderAccuracy() {
 
 // ---------- summary: what happened while you weren't looking ----------
 const eventLog = [];
-let lastTouch = Date.now(), listenStart = null;
+// ---------- Sound history that survives closing or updating the app ----------
+// Sounds from the last 48 hours are saved on the phone (names, times and captions only, never audio).
+const HISTORY_MS = 48 * 3600e3;
+let histT = 0;
+function saveHistory() {
+  clearTimeout(histT);
+  histT = setTimeout(() => {
+    const keep = eventLog.filter(e => !e.absorbed && Date.now() - e.wall.getTime() < HISTORY_MS).slice(-600).map(e => ({
+      wall: e.wall.getTime(), name: e.name, groupKey: e.groupKey, icon: e.icon || "", alert: !!e.alert, quiet: !!e.quiet, peak: e.peak,
+      durMs: e.endMs ? e.endMs - e.startMs : null, transcript: e.transcript || "", describe: e.describe || "", check: e.check || "",
+      loud: e.loud || "", rated: e.rated || "", heard: [...(e.heard || new Map()).entries()].sort((a, b) => b[1] - a[1]).slice(0, 3),
+    }));
+    store.set("history", keep);
+  }, 400);
+}
+for (const r of store.get("history", [])) {
+  if (Date.now() - r.wall > HISTORY_MS) continue;
+  eventLog.push({ ...r, wall: new Date(r.wall), heard: new Map(r.heard), startMs: 0, endMs: r.durMs ?? 0, el: null, restored: true });
+}
+addEventListener("pagehide", () => { clearTimeout(histT); histT = 0; saveHistory(); });
+let lastTouch = Date.now(), listenStart = store.get("listenStart", null);
 function summarize(sinceMs) {
   const evs = eventLog.filter(e => e.wall.getTime() >= sinceMs && !e.absorbed && !isMuted(e.groupKey || e.name));
   if (!evs.length) return { text: "No sounds in this time.", rows: [] };
@@ -1775,7 +1798,10 @@ function summarize(sinceMs) {
   const lines = rows.map(r => `${r.alert ? "Alert: " : ""}${r.name}${r.times.length > 1 ? ` (${r.times.length} times)` : ""}: ${r.times.slice(-4).map(t).join(", ")}${r.said.length ? `. Said: "${r.said.slice(-2).join('", "')}"` : ""}`);
   return { text: lines.join("\n"), rows, lines };
 }
-function sinceFor(mins) { return mins > 0 ? Date.now() - mins * 60000 : (listenStart || 0); }
+function sinceFor(mins) {
+  if (mins === -1) { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  return mins > 0 ? Date.now() - mins * 60000 : (listenStart || 0);
+}
 function renderSummary() {
   const sum = summarize(sinceFor(+$("sumRange").value)), body = $("sumBody");
   body.innerHTML = ""; $("sumASL").innerHTML = "";
@@ -1797,6 +1823,11 @@ function openSummary(mins) {
   $("sumMsg").textContent = ""; renderSummary(); renderAccuracy(); $("summary").showModal();
 }
 $("summaryBtn").onclick = () => openSummary();
+$("sumClear").onclick = () => {
+  if (!confirm("Clear all saved sounds from this phone? Your ratings stay.")) return;
+  for (let i = eventLog.length - 1; i >= 0; i--) if (!eventLog[i].el || !eventLog[i].el.isConnected) eventLog.splice(i, 1);
+  store.set("history", []); saveHistory(); renderSummary(); $("sumMsg").textContent = "Saved sounds cleared.";
+};
 
 // ---------- Save or share the sound log ----------
 function logRows(sinceMs) {
@@ -1927,6 +1958,7 @@ function checkVoice(ev) {
 }
 
 function closeEvent(ev) {
+  saveHistory();
   active.delete(ev.groupKey || ev.name);
   if (ev.steady && ev === steadyEv) { steadyEnd(performance.now()); return; }
   setTimeout(() => buzz(ev), 0);   // after relabeling (taught sound, drop check), give its own feel
