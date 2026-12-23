@@ -300,7 +300,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 20:00</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 20:30</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -663,9 +663,8 @@ const FRIENDLY = [
   [/^(paper rustling|crumpling, crinkling|rustle)$/i, "Paper or plastic rustling", "", false],
   [/^(typing|computer keyboard|typewriter)$/i, "Typing", "", false],
   [/^(writing)$/i, "Writing", "", false],
-  [/^(water tap, faucet|sink \(filling or washing\)|bathtub \(filling or washing\))$/i, "Water running", "", false],
+  [/^(water tap, faucet|sink \(filling or washing\)|bathtub \(filling or washing\)|water|pump \(liquid\)|gurgling|pour|liquid|splash, splatter|drip|fill \(with liquid\)|trickle, dribble|stream|waterfall)$/i, "Water running", "", false],
   [/^(toilet flush)$/i, "Toilet flushed", "", false],
-  [/^(pour|liquid|splash, splatter|drip|fill \(with liquid\)|trickle, dribble)$/i, "Liquid pouring or spilling", "", false],
   [/^(kettle whistle)$/i, "Kettle whistling", "", true],
   [/^(microwave oven)$/i, "Microwave", "", false],
   [/^(blender|food processor)$/i, "Blender", "", false],
@@ -1082,6 +1081,14 @@ function classify(win, now, forced = false) {
     groups.delete(TV_KEY);
     if (changed) tvDescribe();
   }
+  const waterEv = active.get("Water running");
+  if (waterEv) for (const [k, g] of [...groups]) {
+    if (k === "Water running" || g.info.alert || IMPORTANT.test(k) || (forced && g.score >= thr)) continue;
+    if (k === "Food frying" || g.score < 0.3) {   // running water sounds like frying, and faint guesses are mostly the water
+      groups.delete(k); pend.delete(k);
+      for (const [l, v] of g.raw) waterEv.heard.set(l, Math.max(waterEv.heard.get(l) || 0, v));
+    }
+  }
   for (const [k, g] of [...groups]) if (isMuted(k)) { mask = Math.max(mask, g.score); groups.delete(k); }
   for (const [k, ev] of [...active]) if (isMuted(k)) {
     active.delete(k); ev.el.remove();
@@ -1105,7 +1112,7 @@ function classify(win, now, forced = false) {
   if (tvEv) { tvEv.lastSeen = now; updateCard(tvEv); }   // the TV card stays open until the TV goes quiet for 20 s
   for (const ev of [...active.values()]) {
     if (ev.tvCard || ev.steady) continue;
-    if (now - ev.lastSeen > END_AFTER_MS) closeEvent(ev);
+    if (now - ev.lastSeen > (ev.groupKey === "Water running" ? 2500 : END_AFTER_MS)) closeEvent(ev);
     else if (ev.speech && now - ev.startMs > MAX_SPEECH_MS) {
       closeEvent(ev);
       openEvent({ score: ev.peak, raw: new Map(ev.heard), info: { key: ev.name, icon: ev.icon, alert: ev.alert } }, now, new Map());
