@@ -169,6 +169,7 @@
   :root.easy label, :root.easy .hint { font-size:16px; }
   :root.easy .moreItem strong { font-size:21px; }
   :root.easy .moreItem span { font-size:16px; }
+  .ev .name.unsure { opacity:.8; } .ev .name .maybe { font-weight:500; color:var(--muted); }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
 </style>
 </head>
@@ -214,6 +215,19 @@
   </form>
 </dialog>
 <button id="updateBar" type="button" hidden style="position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:12;min-height:56px;font-size:17px;font-weight:800;border-radius:16px;background:var(--accent);color:var(--accentText, #000);box-shadow:0 8px 24px rgba(0,0,0,.45)">New version ready. Tap to update.</button>
+<dialog id="keyNeed" aria-labelledby="keyNeedTitle">
+  <form method="dialog">
+    <h2 id="keyNeedTitle" style="margin-top:0">This needs a free Sign-Speak key</h2>
+    <p id="keyNeedWhat" style="margin-top:0"></p>
+    <p class="hint" style="margin:0 0 6px">Sound cards work without a key. ASL videos, captions, sign reading and Sign-Speak's voice need one.</p>
+    <ol style="padding-left:22px;line-height:1.5;margin:8px 0">
+      <li>Get a free key at <a href="https://client.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">client.sign-speak.com</a>.</li>
+      <li>Choose a <strong>publishable</strong> key (it starts with s8k_pk_).</li>
+      <li>Paste it in More, then Settings, and tap Save.</li>
+    </ol>
+    <div class="row"><button value="close">Close</button><button id="keyNeedGo" type="button" class="primary">Open Settings</button></div>
+  </form>
+</dialog>
 <button id="easySwitch" type="button" hidden>Easy mode</button>
 <button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">Install EverySound as an app</button>
 <div id="status" role="status">Tap Start. Each sound shows up as its own card.</div>
@@ -301,7 +315,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 21:40</p>
+    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 22:10</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -319,6 +333,7 @@
         <input id="apiKey" type="password" autocomplete="off" placeholder="s8k_pk_...">
         <div class="hint" style="margin-top:4px">No key yet? <a href="https://client.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Get one from Sign-Speak</a> (create a Publishable key).</div>
       </details>
+      <div class="hint" style="margin:6px 0 2px"><strong>Sign-Speak use on this phone.</strong> <span id="usageInfo"></span> Your exact credit balance is at <a href="https://client.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">client.sign-speak.com</a>. Captions and TV captions use the most.</div>
       <label for="theme">Look</label>
       <select id="theme">
         <option value="night">Night (dark blue)</option>
@@ -936,7 +951,7 @@ function steadyStart(now) {
   steadyEv.steady = true; steadyEv.machine = name; steadyEv.wall = new Date(Date.now() - 8000);
   if (bs) steadyEv.taught = { name, sure: Math.round(bs * 100) };
   const already = performance.now() - listenT0 < 20000; steadyEv.already = already;   // it was running before listening started
-  steadyEv.name = name + (already ? " running" : " turned on"); steadyEv.el.querySelector(".name").textContent = steadyEv.name;
+  steadyEv.name = name + (already ? " running" : " turned on"); setName(steadyEv.el, steadyEv.name);
   steadyEv.describe = (already ? "Already running when listening started." : `Started at ${steadyEv.wall.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} and still running.`) + (bs ? "" : " Teach your heater or AC in the Teach tab so this card uses its name.");
   updateCard(steadyEv); say(steadyEv.name);
 }
@@ -946,7 +961,7 @@ function steadyEnd(now) {
   active.delete(STEADY_KEY);
   const ranMs = ev.lastSeen - ev.startMs, ran = ranMs < 90000 ? `${Math.round(ranMs / 1000)} s` : `${Math.round(ranMs / 60000)} min`;
   const off = new Date(Date.now() - (now - ev.lastSeen));
-  ev.name = `${ev.machine} ran ${ran}`; ev.el.querySelector(".name").textContent = ev.name;
+  ev.name = `${ev.machine} ran ${ran}`; setName(ev.el, ev.name);
   ev.describe = `${ev.already ? "Was running when listening started" : "Turned on at " + ev.wall.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, turned off at ${off.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`;
   closeEvent(ev); say(`${ev.machine} turned off`);
 }
@@ -997,10 +1012,10 @@ function tvStart(now) {
   if (isMuted(TV_KEY)) return;   // "Ignore speech and TV": quiet it, but show no card
   openEvent({ score: 0.9, raw: new Map([["Television", 0.9]]), info: { key: TV_KEY, icon: "", alert: false } }, now, new Map());
   tvEv = active.get(TV_KEY); if (!tvEv) return;
-  tvEv.tvCard = true; tvEv.name = TV_TITLE; tvEv.el.querySelector(".name").textContent = TV_TITLE;
+  tvEv.tvCard = true; tvEv.name = TV_TITLE; setName(tvEv.el, TV_TITLE);
   const cap = document.createElement("button"); cap.type = "button"; cap.textContent = "Caption the TV";
   cap.style.cssText = "width:100%;margin-top:10px;min-height:44px";
-  cap.onclick = () => { tvEv && (tvEv.captionOn = !tvEv.captionOn);
+  cap.onclick = () => { if (needKey("TV captions come from Sign-Speak's speech recognition.")) return; tvEv && (tvEv.captionOn = !tvEv.captionOn);
     cap.textContent = tvEv && tvEv.captionOn ? "Stop TV captions" : "Caption the TV";
     if (tvEv && tvEv.captionOn) { const b = tvEv.el.querySelector(".transcript"); b.hidden = false; if (!b.textContent) b.textContent = "Captions arrive every few seconds while people talk."; tvCaption(); } };
   tvEv.el.querySelector(".rate").before(cap);
@@ -1224,7 +1239,7 @@ function impactOrCough(ev) {
   if (verdict !== ev.name) {
     ev.relabeledFrom = ev.name; ev.name = verdict;
     ev.icon = verdict === DROP ? "" : "";
-    ev.el.querySelector(".name").textContent = verdict;
+    setName(ev.el, verdict);
     ev.el.querySelector(".icon").textContent = ev.icon;
   }
 }
@@ -1892,7 +1907,7 @@ function nameThisSound(ev) {
     profiles.push({ name, alert: false, vec: Object.fromEntries(keep), top: keep.slice(0, 2).map(([k]) => k).join(", ") });
     store.set("profiles", profiles);
     ev.name = name; ev.icon = ""; ev.taught = { name, sure: 100 };
-    ev.el.querySelector(".name").textContent = name; ev.el.querySelector(".icon").textContent = "";
+    setName(ev.el, name); ev.el.querySelector(".icon").textContent = "";
     box.replaceWith(Object.assign(document.createElement("div"), { className: "heard", textContent: `Learned. Next time this sound happens it will be called "${name}".` }));
   };
 }
@@ -1905,7 +1920,7 @@ function checkVoice(ev) {
   const named = specificName(ev);
   ev.name = named.name; ev.icon = named.icon;
   ev.check = `No voice pitch found (${Math.round(v * 100)}% voiced), so not speech. ${named.why}`;
-  ev.el.querySelector(".name").textContent = ev.name;
+  setName(ev.el, ev.name);
   ev.el.querySelector(".icon").textContent = ev.icon;
   ev.el.classList.remove("speech");
   const tx = ev.el.querySelector('[data-a="tx"]'); if (tx) tx.remove();
@@ -1934,7 +1949,7 @@ function closeEvent(ev) {
   // A weak guess is shown as a guess, not a fact.
   if (ev.peak < 0.4 && !ev.taught && !ev.check && !ev.relabeledFrom && !ev.speech) {
     ev.unsure = true;
-    ev.el.querySelector(".name").textContent = "Unclear sound, maybe: " + ev.name;
+    setName(ev.el, "Unclear sound, maybe: " + ev.name);
     ev.el.querySelector(".icon").textContent = "";
   }
   ev.el.classList.remove("live");
@@ -2035,7 +2050,7 @@ function cosine(a, b) {
 }
 function applyTaught(ev, pr, sure) {
   ev.taught = { name: pr.name, sure }; ev.name = pr.name; ev.icon = "";
-  ev.el.querySelector(".name").textContent = pr.name;
+  setName(ev.el, pr.name);
   ev.el.querySelector(".icon").textContent = "";
   if (pr.alert && !ev.alert) { ev.alert = true; ev.el.classList.add("alert"); notifyAlert(ev); }
   updateCard(ev);
@@ -2249,6 +2264,23 @@ function durText(ev) {
   return ms < 1000 ? "under 1 s" : (ms / 1000).toFixed(1) + " s";
 }
 
+// One clear message wherever a Sign-Speak feature is used without a key. Returns true if the key is missing.
+function needKey(what) {
+  if (cfg.apiKey) return false;
+  $("keyNeedWhat").textContent = what || "";
+  document.querySelectorAll("dialog[open]").forEach(d => { if (d.id !== "keyNeed") d.close(); });
+  $("keyNeed").showModal();
+  return true;
+}
+$("keyNeedGo").onclick = () => { $("keyNeed").close(); $("settingsBtn").click(); };
+// Card titles: "Unclear sound, maybe: X" shows as a lighter "Maybe: X".
+const shortName = n => String(n).replace(/^Unclear sound, maybe: /, "Maybe: ");
+function setName(el, text) {
+  const n = el.querySelector(".name"), m = /^Unclear sound, maybe: (.*)$/.exec(text);
+  n.textContent = "";
+  if (m) { const s = document.createElement("span"); s.className = "maybe"; s.textContent = "Maybe: "; n.append(s, m[1]); n.classList.add("unsure"); n.setAttribute("aria-label", "Unclear, maybe " + m[1]); }
+  else { n.textContent = text; n.classList.remove("unsure"); n.removeAttribute("aria-label"); }
+}
 // Screen readers (TalkBack): announce each new card once, alerts right away.
 let sayT = 0;
 function say(text, now) {
@@ -2285,7 +2317,7 @@ function buildCard(ev) {
         ${ev.speech ? '<button data-a="tx">Transcribe</button>' : ""}
       </div>
     </div>`;
-  li.querySelector(".name").textContent = ev.name;
+  setName(li, ev.name);
   const nid = "cardname" + (++cardUid); li.querySelector(".name").id = nid;
   for (const [a, lab] of [["asl", "Show in ASL"], ["right", "Right name"], ["wrong", "Wrong name"], ["details", "Details"]]) {
     const b = li.querySelector(`[data-a="${a}"]`); b.setAttribute("aria-describedby", nid); if (a !== "details") b.setAttribute("aria-label", lab);
@@ -2352,7 +2384,7 @@ function specificTitle(ev) {
   if (ev.tvCard || ev.steady || ev.patternAlarm || ev.unsure || ev.taught || ev.relabeledFrom || ev.car || ev.notSpeech || KEEP_GROUP.test(ev.groupKey || "")) return;
   let best = null, bs = 0;
   for (const [l, v] of ev.heard) { const n = SPECIFIC[l.toLowerCase()]; if (n && v > bs) { bs = v; best = n; } }
-  if (best && ev.name !== best) { ev.name = best; ev.el.querySelector(".name").textContent = best; }   // tracking stays under the group name
+  if (best && ev.name !== best) { ev.name = best; setName(ev.el, best); }   // tracking stays under the group name
 }
 function updateCard(ev) {
   if (ev === ezEv) setTimeout(ezRender, 0);
@@ -2456,8 +2488,21 @@ function stopRecording(ev) {
 }
 
 // ---------- Sign-Speak API ----------
+// Sign-Speak use on this phone, so you can see how fast the free credit is going.
+const USE_KIND = { "/audio/transcriptions": "captions", "/sign/translations": "sign readings", "/sign/generations": "ASL videos", "/audio/speech": "spoken replies" };
+function noteUse(path) {
+  const k = USE_KIND[path]; if (!k) return;
+  const u = store.get("usage", []).filter(x => Date.now() - x.t < 90 * 864e5); u.push({ t: Date.now(), k }); store.set("usage", u);
+}
+function usageText() {
+  const u = store.get("usage", []), wk = u.filter(x => Date.now() - x.t < 7 * 864e5);
+  if (!u.length) return "No Sign-Speak use on this phone yet.";
+  const sum = list => Object.values(USE_KIND).map(k => [k, list.filter(x => x.k === k).length]).filter(([, n]) => n).map(([k, n]) => `${n} ${n === 1 ? k.replace(/s$/, "").replace("readings", "reading") : k}`).join(", ") || "none";
+  return `Last 7 days: ${sum(wk)}. Since ${new Date(u[0].t).toLocaleDateString([], { month: "short", day: "numeric" })}: ${sum(u)}.`;
+}
 async function api(path, opts = {}) {
   if (!cfg.apiKey) throw new Error("Add your Sign-Speak key in Settings");
+  if ((opts.method || "GET") === "POST") noteUse(path);
   const res = await fetch(API + path, {
     ...opts,
     headers: { "Authorization": "Bearer " + cfg.apiKey, "Content-Type": "application/json", ...(opts.headers || {}) },
@@ -2524,7 +2569,7 @@ async function transcribeEvent(ev) {
     ev.transcript = (done.text || segs.map(s => s.text).join(" ")).trim();
     box.innerHTML = "";
     if (!segs.length) box.textContent = ev.transcript || "No words found. This may not have been speech.";
-    if (!ev.transcript) { ev.el.querySelector(".name").textContent = "Voice-like sound (no words)"; ev.el.classList.remove("speech"); }
+    if (!ev.transcript) { setName(ev.el, "Voice-like sound (no words)"); ev.el.classList.remove("speech"); }
     // Each timed segment shown separately, not merged into one summary
     for (const s of segs) {
       const p = document.createElement("div"); p.style.margin = "4px 0";
@@ -2555,7 +2600,7 @@ function pickVideoMime() {
 }
 async function askRecord() {
   const msg = $("askMsg");
-  if (!cfg.apiKey) { msg.textContent = "Add your Sign-Speak key in Settings first."; return; }
+  if (needKey("Ask in ASL reads your signing with Sign-Speak's IRIS 5.")) return;
   let blob;
   try { blob = await captureSigning("Sign your question"); } catch (e) { msg.textContent = camErr(e); return; }
   if (!blob) { msg.textContent = ""; return; }
@@ -2698,6 +2743,7 @@ async function sayOutLoud() {
   if (!cfg.apiKey) return fallback("No Sign-Speak key yet.");
   msg.textContent = "Making the voice…";
   try {
+    noteUse("/audio/speech");
     const res = await fetch(API + "/audio/speech", { method: "POST",
       headers: { "Authorization": "Bearer " + cfg.apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({ input: text.slice(0, 4096), voice, language: "en" }) });
@@ -2714,7 +2760,7 @@ $("speakBig").onclick = () => { const t = $("speakText").value.trim(); if (!t) {
 $("bigText").onclick = () => $("bigText").close();
 $("speakSign").onclick = async () => {
   const btn = $("speakSign"), msg = $("speakMsg");
-  if (!cfg.apiKey) { msg.textContent = "Signing needs your Sign-Speak key in Settings."; return; }
+  if (needKey("Signing a reply uses Sign-Speak's IRIS 5 to read your signing. You can still type a reply or tap a phrase without a key.")) return;
   try {
     const blob = await captureSigning("Sign your reply");
     if (!blob) { msg.textContent = "Signing canceled."; return; }
@@ -2753,7 +2799,7 @@ function ezRender() {
   const ev = ezEv, al = ezAlert(ev);
   $("ezCard").classList.toggle("alert", al);
   $("ezKicker").textContent = !ev ? "Latest sound" : al ? "Alert" : "Latest sound";
-  $("ezName").textContent = ev ? ev.name.replace(/^Unclear sound, maybe: /, "Maybe: ") : "No sounds yet";
+  $("ezName").textContent = ev ? shortName(ev.name) : "No sounds yet";
   $("ezWhen").textContent = ev ? (ev.endMs ? ezAgo(ev.wall) : "Happening now") : "";
   $("ezDetail").textContent = ev ? (ev.transcript ? `“${ev.transcript}”` : ev.describe || "") : (running ? "Sounds will show up here." : "");
   $("ezASL").disabled = !ev;
@@ -2785,7 +2831,7 @@ $("ezEarlier").onclick = () => {
   if (!list.length) box.textContent = "No sounds yet.";
   for (const e of list) {
     const b = document.createElement("button"); b.type = "button";
-    const nm = document.createElement("div"); nm.textContent = e.name; nm.style.fontWeight = "800";
+    const nm = document.createElement("div"); nm.textContent = shortName(e.name); nm.style.fontWeight = "800";
     const tm = document.createElement("div"); tm.textContent = e.wall.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); tm.style.cssText = "font-size:16px;opacity:.85";
     b.append(nm, tm); b.setAttribute("aria-label", `${e.name}, ${tm.textContent}`);
     if (ezAlert(e)) b.style.cssText = "background:#b91c1c;color:#fff";
@@ -2796,6 +2842,7 @@ $("ezEarlier").onclick = () => {
 };
 $("ezASL").onclick = async () => {
   const ev = ezEv, btn = $("ezASL"); if (!ev) return;
+  if (needKey("ASL videos are made by Sign-Speak's signing avatars.")) return;
   btn.disabled = true;
   try {
     const url = await makeASL(ev.transcript || ev.name, progressText(btn, "Making ASL"));
@@ -2807,6 +2854,7 @@ $("ezASL").onclick = async () => {
 };
 
 async function showASL(ev) {
+  if (needKey("ASL videos are made by Sign-Speak's signing avatars.")) return;
   const btn = ev.el.querySelector('[data-a="asl"]');
   const old = ev.el.querySelector("video"); if (old) { old.scrollIntoView({ block: "nearest" }); return; }
   const text = ev.transcript ? ev.transcript : ev.name;
@@ -3030,7 +3078,7 @@ function showKeyState() {
   $("keyBox").open = !cfg.apiKey;
 }
 $("settingsBtn").onclick = () => {
-  showKeyState(); setTimeout(showColorPickers, 0);
+  showKeyState(); setTimeout(showColorPickers, 0); $("usageInfo").textContent = usageText();
   $("fontPick").value = cfg.fontPick; $("fontWeight").value = cfg.fontWeight; $("fontSpace").value = cfg.fontSpace; applyFont(cfg.fontPick, cfg.fontWeight, cfg.fontSpace); loadAvatars();
   $("textSize").value = cfg.textSize; applyTextSize(cfg.textSize);
   $("theme").value = cfg.theme; $("nowOn").checked = cfg.nowOn; $("saverOn").checked = cfg.saverOn; $("battInfo").textContent = battText();
