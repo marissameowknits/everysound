@@ -300,7 +300,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 20:30</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 20:40</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -592,7 +592,9 @@ const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/audio_classif
 const SR = 16000;              // YAMNet expects 16 kHz mono
 const WINDOW = SR;             // ~1 s analysis window
 const HOP_MS = 480;            // classify about twice per second
-const END_AFTER_MS = 900;      // quiet time before a sound counts as finished
+const END_AFTER_MS = 900;
+// Sounds that go on for a while and flicker in the model's output: a short dip doesn't end them.
+const STEADY_SOUND = /^(water running|food frying|blender|microwave|vacuum cleaner|rain|hair dryer|washing machine|dishwasher|toilet flushed|engine|vehicle|music)$/i;      // quiet time before a sound counts as finished
 const MAX_SPEECH_MS = 25000;   // split long speech so captions arrive sooner
 
 // ---------- settings (localStorage can fail in some contexts) ----------
@@ -1081,14 +1083,6 @@ function classify(win, now, forced = false) {
     groups.delete(TV_KEY);
     if (changed) tvDescribe();
   }
-  const waterEv = active.get("Water running");
-  if (waterEv) for (const [k, g] of [...groups]) {
-    if (k === "Water running" || g.info.alert || IMPORTANT.test(k) || (forced && g.score >= thr)) continue;
-    if (k === "Food frying" || g.score < 0.3) {   // running water sounds like frying, and faint guesses are mostly the water
-      groups.delete(k); pend.delete(k);
-      for (const [l, v] of g.raw) waterEv.heard.set(l, Math.max(waterEv.heard.get(l) || 0, v));
-    }
-  }
   for (const [k, g] of [...groups]) if (isMuted(k)) { mask = Math.max(mask, g.score); groups.delete(k); }
   for (const [k, ev] of [...active]) if (isMuted(k)) {
     active.delete(k); ev.el.remove();
@@ -1112,7 +1106,7 @@ function classify(win, now, forced = false) {
   if (tvEv) { tvEv.lastSeen = now; updateCard(tvEv); }   // the TV card stays open until the TV goes quiet for 20 s
   for (const ev of [...active.values()]) {
     if (ev.tvCard || ev.steady) continue;
-    if (now - ev.lastSeen > (ev.groupKey === "Water running" ? 2500 : END_AFTER_MS)) closeEvent(ev);
+    if (now - ev.lastSeen > (STEADY_SOUND.test(ev.groupKey || "") ? 2500 : END_AFTER_MS)) closeEvent(ev);
     else if (ev.speech && now - ev.startMs > MAX_SPEECH_MS) {
       closeEvent(ev);
       openEvent({ score: ev.peak, raw: new Map(ev.heard), info: { key: ev.name, icon: ev.icon, alert: ev.alert } }, now, new Map());
