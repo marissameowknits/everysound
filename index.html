@@ -300,7 +300,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 19:10</p>
+    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 20:00</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -836,6 +836,7 @@ function onAudio(e) {
     lastOnset = now; pendingOnset = now + 350; lastOnsetSample = totalSamples - data.length;
   }
   if (bc.on) beepFeed(data, now);
+  beepStep(aw, data, now, alarmBeep);
   levels.push({ t: now, rms }); while (levels.length && now - levels[0].t > 30000) levels.shift();
   bgLevel = bgLevel * 0.97 + Math.min(rms, bgLevel * 2 + 0.005) * 0.03;
 
@@ -916,7 +917,8 @@ function steadyEnd(now) {
 const TV_KEY = "TV or radio", TV_TITLE = "TV or video playing";
 const TV_SPEECH = /^speech$|conversation|narration|male speech|female speech|child speech|babbling|chatter|hubbub/i;
 const TV_MUSIC = /^(music|television|radio|soundtrack music|theme music|background music|pop music|electronic music|orchestra|musical instrument|sound effect|jingle \(music\)|video game music|ambient music)$/i;
-const tvHist = []; let tvOn = false, tvEv = null, tvLast = 0;
+const tvHist = []; let tvOn = false, tvEv = null, tvLast = 0, tvLevel = 0;
+function recentRms(ms) { const t = performance.now(); const r = levels.filter(l => t - l.t <= ms); return r.length ? Math.max(...r.map(l => l.rms)) : 0; }
 const tvBg = new Set();
 function tvTrack(vec, now) {
   let sp = 0, mu = 0, tvl = 0;
@@ -928,6 +930,9 @@ function tvTrack(vec, now) {
   tvHist.push({ t: now, sp, mu, tvl });
   while (tvHist.length && now - tvHist[0].t > 30000) tvHist.shift();
   if (sp > 0.15 || mu > 0.1 || tvl > 0.08) tvLast = now;
+  // The TV's usual loudness. Speech much louder than this is probably a person in the room.
+  const cur = recentRms(500);
+  if (tvOn && cur > 0 && (!tvLevel || cur < tvLevel * 2.2)) tvLevel = tvLevel ? tvLevel * 0.95 + cur * 0.05 : cur;
   const n = tvHist.length, span = n ? now - tvHist[0].t : 0;
   const frac = f => tvHist.filter(f).length / n;
   const looks = n >= 20 && span >= 15000 &&
@@ -969,7 +974,7 @@ function tvDescribe() {
   updateCard(tvEv);
 }
 function tvEnd() {
-  tvOn = false;
+  tvOn = false; tvLevel = 0;
   if (tvEv) { tvEv.captionOn = false; active.delete(TV_KEY); tvEv.lastSeen = tvLast; closeEvent(tvEv); tvEv = null; }
 }
 // Should this sound go under the TV card instead of getting its own?
@@ -977,7 +982,9 @@ function tvAbsorbs(key, g, forced, thr) {
   if (!tvOn || key === TV_KEY) return false;
   if (g.info.alert || IMPORTANT.test(key)) return false;           // alarms, doorbell, knock, baby…
   if (forced && g.score >= thr) return false;                         // a sudden real sound in the room
-  if (TV_SPEECH.test(key) || isSpeech(key) || TV_MUSIC.test(key)) return true;
+  const talk = TV_SPEECH.test(key) || isSpeech(key);
+  if (talk && tvLevel && recentRms(600) > tvLevel * 2.2) return false;   // louder than the TV: someone in the room
+  if (talk || TV_MUSIC.test(key)) return true;
   return g.score < 0.6;                                               // faint effects in the show
 }
 // Running TV captions: every 8 s, the last 8 s of audio (if people talked) go to Sign-Speak.
@@ -1069,7 +1076,7 @@ function classify(win, now, forced = false) {
       if (k !== TV_KEY && !TV_SPEECH.test(k) && !isSpeech(k) && !TV_MUSIC.test(k) && g.score >= cfg.sens * 0.7 && !tvBg.has(k)) { tvBg.delete(k); tvBg.add(k); changed = true; }
       if (tvEv) { tvEv.lastSeen = now; }
     }
-    for (const [k, ev] of [...active]) if (!ev.tvCard && (ev.speech || TV_MUSIC.test(k)) && !important(ev)) {
+    for (const [k, ev] of [...active]) if (!ev.tvCard && !ev.overTV && (ev.speech || TV_MUSIC.test(k)) && !important(ev)) {
       active.delete(k); ev.absorbed = true; ev.el.remove(); if (ev.recording) { ev.notSpeech = true; stopRecording(ev); }
     }
     groups.delete(TV_KEY);
@@ -1121,6 +1128,7 @@ function openEvent(g, now, groups) {
     car: g.info.car || null, step: carMode ? carStep : null,
     speech: [...g.raw.keys()].some(isSpeech), alert: g.info.alert, el: null,
   };
+  if (tvOn && ev.speech) { ev.overTV = true; ev.describe = "Louder than the TV, so probably someone in the room."; }
   active.set(name, ev);
   buildCard(ev);
   if (isQuiet() && !important(ev)) { ev.quiet = true; ev.el.hidden = true; }
@@ -2004,7 +2012,8 @@ function matchTaughtSound(ev) {
 // Streaming detector on 32 ms frames: a beep is a run of frames with one strong pitch (500-5000 Hz).
 // Beeps less than 1.5 s apart are one set. Inside a set, a gap much longer than the others is a pause (codes like "2, pause, 3").
 const bc = { on: false, carry: new Float32Array(0), inBeep: false, off: 0, start: 0, hz: [], maxE: 1e-6, sets: [] };
-function beepFeed(data, now) {
+function beepFeed(data, now) { beepStep(bc, data, now, addBeep); }
+function beepStep(bc, data, now, onBeep) {   // bc = this detector's state
   const N = 512, H = 256;
   const buf = new Float32Array(bc.carry.length + data.length); buf.set(bc.carry); buf.set(data, bc.carry.length);
   let p = 0;
@@ -2021,10 +2030,46 @@ function beepFeed(data, now) {
     else if (bc.inBeep && ++bc.off >= 3) {
       bc.inBeep = false;
       const len = t - bc.start - 2 * H / SR * 1000;
-      if (len >= 12) addBeep({ t: bc.start, len: Math.max(len, 16), hz: bc.hz.sort((a, b) => a - b)[bc.hz.length >> 1] });   // very short chirps count too
+      if (len >= 12) onBeep({ t: bc.start, len: Math.max(len, 16), hz: bc.hz.sort((a, b) => a - b)[bc.hz.length >> 1] });   // very short chirps count too
     }
   }
   bc.carry = buf.slice(p);
+}
+// ---------- Alarm patterns, always on while listening ----------
+// Smoke and fire alarms beep 3 times, pause, repeat (about 0.5 s each). Carbon monoxide alarms beep
+// 4 times quickly, pause about 5 s, repeat. Two matching sets in a row raise an alert, even if the
+// sound model didn't name the alarm.
+const aw = { carry: new Float32Array(0), inBeep: false, off: 0, start: 0, hz: [], maxE: 1e-6, beeps: [], fired: {} };
+function alarmBeep(b) {
+  const now = b.t + b.len;
+  aw.beeps.push(b); while (aw.beeps.length && now - aw.beeps[0].t > 30000) aw.beeps.shift();
+  const sets = [];
+  for (const x of aw.beeps) { const last = sets[sets.length - 1];
+    if (last && x.t - last.end < 1000) { last.b.push(x); last.end = x.t + x.len; } else sets.push({ b: [x], start: x.t, end: x.t + x.len }); }
+  if (sets.length < 3) return;   // the newest set may still be growing, so judge the two before it
+  const [a, c] = sets.slice(-3, -1);
+  const hzAll = [...a.b, ...c.b].map(x => x.hz), hz = med(hzAll);
+  const steadyPitch = hz >= 1500 && hz <= 4800 && hzAll.every(h => Math.abs(h - hz) / hz < 0.12);
+  const lens = [...a.b, ...c.b].map(x => x.len), spacing = (c.start - a.start) / 1000;
+  let kind = null;
+  if (steadyPitch && a.b.length === 3 && c.b.length === 3 && lens.every(l => l >= 250 && l <= 900) && spacing >= 2.5 && spacing <= 6) kind = "smoke";
+  if (steadyPitch && a.b.length === 4 && c.b.length === 4 && lens.every(l => l >= 40 && l <= 350) && spacing >= 3.5 && spacing <= 9) kind = "co";
+  if (kind) alarmPattern(kind, now);
+}
+function alarmPattern(kind, now) {
+  if (now - (aw.fired[kind] || -1e9) < 45000) return;
+  aw.fired[kind] = now;
+  const key = kind === "co" ? "Carbon monoxide alarm" : "Smoke or fire alarm";
+  const text = kind === "co"
+    ? "Heard the standard carbon monoxide alarm pattern: 4 quick beeps, pause, repeat. Get to fresh air and call 911."
+    : "Heard the standard smoke or fire alarm pattern: 3 beeps, pause, repeat. If it's an alarm, get out and call 911.";
+  let ev = active.get(key);
+  if (!ev) {
+    openEvent({ score: 0.95, raw: new Map([[kind === "co" ? "Carbon monoxide alarm" : "Smoke detector, smoke alarm", 0.95]]), info: { key, icon: "", alert: true } }, performance.now(), new Map());
+    ev = active.get(key);
+  }
+  if (!ev) return;
+  ev.patternAlarm = true; ev.describe = text; updateCard(ev); say("Alert: " + key, true);
 }
 function addBeep(b) {
   const last = bc.sets[bc.sets.length - 1];
@@ -2096,7 +2141,8 @@ $("beep").addEventListener("close", () => { bc.on = false; $("bcToggle").textCon
 
 // Normal sound cards: show how many beeps there were.
 function beepCountOnCard(ev) {
-  const p = beepProfile(sliceHist(ev.startSample, totalSamples)); if (!p || ev.taught) return;
+  if (ev.patternAlarm || ev.taught) return;   // an alarm pattern card keeps its own explanation
+  const p = beepProfile(sliceHist(ev.startSample, totalSamples)); if (!p) return;
   ev.describe = `${p.count} beep${p.count > 1 ? "s" : ""}, about ${p.hz} Hz. For the exact count and pattern, use More, Beep counter.`;
 }
 
@@ -2261,7 +2307,7 @@ const SPECIFIC = {
 };
 const KEEP_GROUP = /^(Something dropped or fell|Someone coughed|Speech)$/;
 function specificTitle(ev) {
-  if (ev.tvCard || ev.steady || ev.unsure || ev.taught || ev.relabeledFrom || ev.car || ev.notSpeech || KEEP_GROUP.test(ev.groupKey || "")) return;
+  if (ev.tvCard || ev.steady || ev.patternAlarm || ev.unsure || ev.taught || ev.relabeledFrom || ev.car || ev.notSpeech || KEEP_GROUP.test(ev.groupKey || "")) return;
   let best = null, bs = 0;
   for (const [l, v] of ev.heard) { const n = SPECIFIC[l.toLowerCase()]; if (n && v > bs) { bs = v; best = n; } }
   if (best && ev.name !== best) { ev.name = best; ev.el.querySelector(".name").textContent = best; }   // tracking stays under the group name
