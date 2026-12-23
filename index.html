@@ -213,6 +213,7 @@
     <div class="row"><button>Close</button></div>
   </form>
 </dialog>
+<button id="updateBar" type="button" hidden style="position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:12;min-height:56px;font-size:17px;font-weight:800;border-radius:16px;background:var(--accent);color:var(--accentText, #000);box-shadow:0 8px 24px rgba(0,0,0,.45)">New version ready. Tap to update.</button>
 <button id="easySwitch" type="button" hidden>Easy mode</button>
 <button id="installBtn" hidden style="margin:10px 16px 0;width:calc(100% - 32px);background:var(--ok);color:#052e16;font-weight:700">Install EverySound as an app</button>
 <div id="status" role="status">Tap Start. Each sound shows up as its own card.</div>
@@ -300,7 +301,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 21:20</p>
+    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 21:40</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -812,6 +813,32 @@ async function start() {
     if (cfg.easy) $("ezStatus").textContent = $("status").textContent;
   }
 }
+// ---------- Update banner ----------
+// An open app keeps running the version it loaded. Every 10 minutes, and whenever the app comes back
+// on screen, check the live page's version; if it's newer, offer a one-tap update.
+const MY_VERSION = ($("versionLabel").textContent.match(/Version ([\d-]+ [\d:]+)/) || [])[1];
+let updateChecking = false;
+async function checkUpdate() {
+  if (updateChecking || !navigator.onLine || !MY_VERSION) return;
+  updateChecking = true;
+  try {
+    const res = await fetch("./index.html?check=" + Date.now(), { cache: "no-store" });
+    const live = ((await res.text()).match(/Version ([\d-]+ [\d:]+)/) || [])[1];
+    if (live && live > MY_VERSION) {
+      $("updateBar").hidden = false;
+      $("updateBar").setAttribute("aria-label", `New version ready (${live}). Tap to update.`);
+    }
+  } catch (e) {} finally { updateChecking = false; }
+}
+$("updateBar").onclick = () => {
+  if (running) stop();
+  $("updateBar").textContent = "Updating…";
+  location.reload();
+};
+setTimeout(checkUpdate, 5000);
+setInterval(checkUpdate, 10 * 60 * 1000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(); });
+
 // Keep the screen on while listening. Android drops this when you leave the app, so ask again on return.
 let wakeLock = null;
 async function keepAwake() {
