@@ -315,7 +315,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-22 22:30</p>
+    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-24 23:59</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -978,7 +978,9 @@ const TV_KEY = "TV or radio", TV_TITLE = "TV or video playing";
 const TV_SPEECH = /^speech$|conversation|narration|male speech|female speech|child speech|babbling|chatter|hubbub/i;
 const TV_MUSIC = /^(music|television|radio|soundtrack music|theme music|background music|pop music|electronic music|orchestra|musical instrument|sound effect|jingle \(music\)|video game music|ambient music)$/i;
 const tvHist = []; let tvOn = false, tvEv = null, tvLast = 0, tvLevel = 0;
-function recentRms(ms) { const t = performance.now(); const r = levels.filter(l => t - l.t <= ms); return r.length ? Math.max(...r.map(l => l.rms)) : 0; }
+// Typical loudness over a stretch of time (the middle value, so a shout or a bang doesn't count).
+function recentRms(ms) { const t = performance.now(); const r = levels.filter(l => t - l.t <= ms).map(l => l.rms); return r.length ? med(r) : 0; }
+const tvLevels = []; let tvLoudUntil = 0;
 const tvBg = new Set();
 function tvTrack(vec, now) {
   let sp = 0, mu = 0, tvl = 0;
@@ -991,8 +993,9 @@ function tvTrack(vec, now) {
   while (tvHist.length && now - tvHist[0].t > 30000) tvHist.shift();
   if (sp > 0.15 || mu > 0.1 || tvl > 0.08) tvLast = now;
   // The TV's usual loudness. Speech much louder than this is probably a person in the room.
+  // The TV's usual loudness: the middle of the last 30 s while it plays.
   const cur = recentRms(500);
-  if (tvOn && cur > 0 && (!tvLevel || cur < tvLevel * 2.2)) tvLevel = tvLevel ? tvLevel * 0.95 + cur * 0.05 : cur;
+  if (tvOn && cur > 0) { tvLevels.push({ t: now, v: cur }); while (tvLevels.length && now - tvLevels[0].t > 30000) tvLevels.shift(); tvLevel = tvLevels.length >= 10 ? med(tvLevels.map(x => x.v)) : 0; }
   const n = tvHist.length, span = n ? now - tvHist[0].t : 0;
   const frac = f => tvHist.filter(f).length / n;
   const looks = n >= 20 && span >= 15000 &&
@@ -1034,7 +1037,7 @@ function tvDescribe() {
   updateCard(tvEv);
 }
 function tvEnd() {
-  tvOn = false; tvLevel = 0;
+  tvOn = false; tvLevel = 0; tvLevels.length = 0;
   if (tvEv) { tvEv.captionOn = false; active.delete(TV_KEY); tvEv.lastSeen = tvLast; closeEvent(tvEv); tvEv = null; }
 }
 // Should this sound go under the TV card instead of getting its own?
@@ -1043,7 +1046,7 @@ function tvAbsorbs(key, g, forced, thr) {
   if (g.info.alert || IMPORTANT.test(key)) return false;           // alarms, doorbell, knock, baby…
   if (forced && g.score >= thr) return false;                         // a sudden real sound in the room
   const talk = TV_SPEECH.test(key) || isSpeech(key);
-  if (talk && tvLevel && recentRms(600) > tvLevel * 2.2) return false;   // louder than the TV: someone in the room
+  if (talk && tvLevel && recentRms(1500) > tvLevel * 3) { tvLoudUntil = performance.now() + 2000; return false; }   // steadily much louder than the TV (about 10 dB): someone in the room
   if (talk || TV_MUSIC.test(key)) return true;
   return g.score < 0.6;                                               // faint effects in the show
 }
@@ -1188,7 +1191,7 @@ function openEvent(g, now, groups) {
     car: g.info.car || null, step: carMode ? carStep : null,
     speech: [...g.raw.keys()].some(isSpeech), alert: g.info.alert, el: null,
   };
-  if (tvOn && ev.speech) { ev.overTV = true; ev.describe = "Louder than the TV, so probably someone in the room."; }
+  if (tvOn && ev.speech && performance.now() < tvLoudUntil) { ev.overTV = true; ev.describe = "Louder than the TV, so probably someone in the room."; }
   active.set(name, ev);
   buildCard(ev);
   if (isQuiet() && !important(ev)) { ev.quiet = true; ev.el.hidden = true; }
@@ -2820,24 +2823,26 @@ $("ask").addEventListener("close", () => { camStream && camStream.getTracks().fo
 let ezEv = null;
 const ezAgo = d => { const m = Math.round((Date.now() - d) / 60000); return m < 1 ? "Just now" : m === 1 ? "1 minute ago" : m < 60 ? `${m} minutes ago` : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
 const ezAlert = ev => !!(ev && (ev.alert || /alarm|siren|smoke|fire|carbon/i.test(ev.name)));
-function ezLatest() { for (let i = eventLog.length - 1; i >= 0; i--) { const e = eventLog[i]; if (!e.absorbed && !e.quiet && e.el && e.el.isConnected) return e; } return null; }
+const ezShown = e => !e.absorbed && !e.quiet && (e.restored || (e.el && e.el.isConnected));   // live cards, plus sounds saved from before the app was reopened
+function ezLatest() { for (let i = eventLog.length - 1; i >= 0; i--) if (ezShown(eventLog[i])) return eventLog[i]; return null; }
 function ezPick(ev) {   // a new card: show it, but keep an alert up for 30 s unless a new alert comes
   if (ezEv && ezAlert(ezEv) && !ezAlert(ev) && Date.now() - ezEv.wall < 30000 && !ezEv.absorbed) return;
   if (ezEv !== ev) $("ezVideo").innerHTML = "";
   ezEv = ev; ezRender();
 }
 function ezRender() {
-  if (ezEv && (ezEv.absorbed || !ezEv.el || !ezEv.el.isConnected)) { ezEv = ezLatest(); $("ezVideo").innerHTML = ""; }
+  if (!ezEv || !ezShown(ezEv)) { const n = ezLatest(); if (n !== ezEv) $("ezVideo").innerHTML = ""; ezEv = n; }
   const ev = ezEv, al = ezAlert(ev);
   $("ezCard").classList.toggle("alert", al);
   $("ezKicker").textContent = !ev ? "Latest sound" : al ? "Alert" : "Latest sound";
   $("ezName").textContent = ev ? shortName(ev.name) : "No sounds yet";
-  $("ezWhen").textContent = ev ? (ev.endMs ? ezAgo(ev.wall) : "Happening now") : "";
+  $("ezWhen").textContent = ev ? (ev.endMs || ev.restored ? ezAgo(ev.wall) : "Happening now") : "";
   $("ezDetail").textContent = ev ? (ev.transcript ? `“${ev.transcript}”` : ev.describe || "") : (running ? "Sounds will show up here." : "");
   $("ezASL").disabled = !ev;
   $("ezReply").hidden = !(ev && /knock|doorbell|ding-dong/i.test(ev.groupKey || ev.name));
 }
 setInterval(() => { if (cfg.easy) ezRender(); }, 15000);
+setTimeout(ezRender, 0);   // show the last saved sound right away
 function ezSync() {
   $("ezToggle").textContent = running ? "Stop listening" : "Start listening";
   $("ezStatus").textContent = running ? "Listening for sounds." : "Not listening. Tap Start listening.";
@@ -2859,12 +2864,13 @@ $("ezMenu").onclick = () => { easyLabels(); $("tabMore").click(); };
 $("ezReply").onclick = () => { $("speakText").value = "I'll be right there."; lastSign = null; $("speakBtn").click(); };
 $("ezEarlier").onclick = () => {
   const box = $("ezItems"); box.innerHTML = "";
-  const list = eventLog.filter(e => !e.absorbed && !e.quiet && e.el && e.el.isConnected).slice(-12).reverse();
+  const list = eventLog.filter(ezShown).slice(-12).reverse();
   if (!list.length) box.textContent = "No sounds yet.";
   for (const e of list) {
     const b = document.createElement("button"); b.type = "button";
     const nm = document.createElement("div"); nm.textContent = shortName(e.name); nm.style.fontWeight = "800";
-    const tm = document.createElement("div"); tm.textContent = e.wall.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); tm.style.cssText = "font-size:16px;opacity:.85";
+    const same = e.wall.toDateString() === new Date().toDateString();
+    const tm = document.createElement("div"); tm.textContent = (same ? "" : e.wall.toLocaleDateString([], { weekday: "short" }) + " ") + e.wall.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); tm.style.cssText = "font-size:16px;opacity:.85";
     b.append(nm, tm); b.setAttribute("aria-label", `${e.name}, ${tm.textContent}`);
     if (ezAlert(e)) b.style.cssText = "background:#b91c1c;color:#fff";
     b.onclick = () => { $("ezVideo").innerHTML = ""; ezEv = e; ezRender(); $("ezList").close(); };
