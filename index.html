@@ -315,7 +315,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-25 23:10</p>
+    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-25 23:30</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -765,7 +765,8 @@ function friendlyFor(raw) {
   if (hit) return { key: hit[1], icon: hit[2], alert: hit[3] };
   return { key: raw, icon: iconFor(raw), alert: ALERT.test(raw) };
 }
-const IGNORE =/^(silence|inside, small room|inside, large room|outside, urban|outside, rural)$/i;
+// Labels that describe a place or a recording, not a sound anyone could name.
+const IGNORE = /^(silence|inside, .*|outside, .*|field recording|reverberation|echo|sidetone|cacophony|sound effect)$/i;
 const iconFor = n => (ICONS.find(([re]) => re.test(n)) || [, ""])[1];
 const isSpeech = n => /^speech$|conversation|narration/i.test(n);
 
@@ -937,12 +938,18 @@ const RUSH_CORE = /^(ocean|waves, surf|wind|wind noise \(microphone\)|rustling l
 const RUSH_VEHICLE = /^(vehicle|car|motor vehicle \(road\)|truck|bus|car passing by|traffic noise, roadway noise|engine|idling|light engine \(high frequency\)|medium engine \(mid frequency\)|heavy engine \(low frequency\)|accelerating, revving, vroom)$/i;
 const RUSH_ALSO = /^(thunder|thunderstorm|water|stream|waterfall|steam|hiss|spray|rain|raindrop|rain on surface|white noise|pink noise|rumble|hum|outside, .*|inside, .*)$/i;
 function foldRush(groups, now) {
-  const ev = active.get(RUSH_KEY), g0 = groups.get(RUSH_KEY);
+  let ev = active.get(RUSH_KEY); const g0 = groups.get(RUSH_KEY), veh = active.get("Vehicle nearby");
+  if (!ev && g0 && veh) {   // the vehicle card was first: the whoosh is the same drive, so keep one card
+    active.delete("Vehicle nearby"); veh.groupKey = RUSH_KEY; active.set(RUSH_KEY, veh); ev = veh; ev.describe = "";
+    for (const [l, v] of g0.raw) ev.heard.set(l, Math.max(ev.heard.get(l) || 0, v));
+    ev.lastSeen = now; groups.delete(RUSH_KEY); pend.delete(RUSH_KEY);
+  }
   if (!ev && !g0) return;
   for (const [k, g] of [...groups]) {
     if (k === RUSH_KEY || g.info.alert) continue;
     const labels = [...g.raw.keys()];
-    if (!labels.every(l => RUSH_VEHICLE.test(l) || RUSH_ALSO.test(l))) continue;   // a faucet, a horn or a voice keeps its own card
+    const faintPlane = ev && g.score < 0.4 && labels.every(l => /aircraft|airplane|jet engine|propeller/i.test(l));
+    if (!faintPlane && !labels.every(l => RUSH_VEHICLE.test(l) || RUSH_ALSO.test(l))) continue;   // a faucet, a horn or a voice keeps its own card
     if (labels.some(l => /^rain/i.test(l)) && g.score >= 0.5) continue;           // clear rain does too
     groups.delete(k); pend.delete(k);
     if (ev) { ev.lastSeen = now; for (const [l, v] of g.raw) ev.heard.set(l, Math.max(ev.heard.get(l) || 0, v)); }
