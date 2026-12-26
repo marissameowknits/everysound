@@ -315,7 +315,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-24 23:59</p>
+    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-25 23:10</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -613,7 +613,7 @@ const WINDOW = SR;             // ~1 s analysis window
 const HOP_MS = 480;            // classify about twice per second
 const END_AFTER_MS = 900;
 // Sounds that go on for a while and flicker in the model's output: a short dip doesn't end them.
-const STEADY_SOUND = /^(water running|food frying|blender|microwave|vacuum cleaner|rain|hair dryer|washing machine|dishwasher|toilet flushed|engine|vehicle|music)$/i;      // quiet time before a sound counts as finished
+const STEADY_SOUND = /^(water running|food frying|blender|microwave|vacuum cleaner|rain|hair dryer|washing machine|dishwasher|toilet flushed|engine|vehicle nearby|music|rushing noise)$/i;      // quiet time before a sound counts as finished
 const MAX_SPEECH_MS = 25000;   // split long speech so captions arrive sooner
 
 // ---------- settings (localStorage can fail in some contexts) ----------
@@ -650,7 +650,11 @@ const ICONS = [
 // Everyday names: several raw model labels that describe one real event are grouped
 // into one card (a drop can sound like "Thump", "Clatter" and "Bang" at once).
 // [pattern on raw label, card title, icon, is alert]
+const RUSH_KEY = "Rushing noise";
 const FRIENDLY = [
+  [/^(thunder|thunderstorm)$/i, "Thunder", "", false],
+  [/^(vehicle|car|car passing by|motor vehicle \(road\)|truck|bus)$/i, "Vehicle nearby", "", false],
+  [/^(ocean|waves, surf|wind|wind noise \(microphone\)|rustling leaves|noise|environmental noise|static|traffic noise, roadway noise)$/i, "Rushing noise", "", false],
   [/^(thump, thud|thunk|clunk|bang|clatter|plop|bouncing|whack, thwack)$/i, "Something dropped or fell", "", false],
   [/^(smash, crash|breaking|shatter|glass|crack)$/i, "Something broke", "", true],
   [/^(chink, clink|clang|coin \(dropping\))$/i, "Metal or glass clink (keys, coins, utensil)", "", false],
@@ -926,11 +930,38 @@ function downsample(buf, from, to) {
 // Fan and hum sounds are steady, so instead of a new "hum" card every second, one card says
 // when the machine turned on, then how long it ran and when it turned off. A taught sound
 // (like "Heater") gives the card its name.
+// ---------- Road, wind and other steady whooshes ----------
+// The model calls one steady whoosh Ocean, Waves, Wind, Thunder, Water and more, all at once.
+// These labels go on the one "Rushing noise" card; if it also hears a vehicle, the card says road noise.
+const RUSH_CORE = /^(ocean|waves, surf|wind|wind noise \(microphone\)|rustling leaves|traffic noise, roadway noise)$/i;
+const RUSH_VEHICLE = /^(vehicle|car|motor vehicle \(road\)|truck|bus|car passing by|traffic noise, roadway noise|engine|idling|light engine \(high frequency\)|medium engine \(mid frequency\)|heavy engine \(low frequency\)|accelerating, revving, vroom)$/i;
+const RUSH_ALSO = /^(thunder|thunderstorm|water|stream|waterfall|steam|hiss|spray|rain|raindrop|rain on surface|white noise|pink noise|rumble|hum|outside, .*|inside, .*)$/i;
+function foldRush(groups, now) {
+  const ev = active.get(RUSH_KEY), g0 = groups.get(RUSH_KEY);
+  if (!ev && !g0) return;
+  for (const [k, g] of [...groups]) {
+    if (k === RUSH_KEY || g.info.alert) continue;
+    const labels = [...g.raw.keys()];
+    if (!labels.every(l => RUSH_VEHICLE.test(l) || RUSH_ALSO.test(l))) continue;   // a faucet, a horn or a voice keeps its own card
+    if (labels.some(l => /^rain/i.test(l)) && g.score >= 0.5) continue;           // clear rain does too
+    groups.delete(k); pend.delete(k);
+    if (ev) { ev.lastSeen = now; for (const [l, v] of g.raw) ev.heard.set(l, Math.max(ev.heard.get(l) || 0, v)); }
+    else for (const [l, v] of g.raw) g0.raw.set(l, v);
+  }
+  if (ev && !ev.road && [...ev.heard].some(([l, v]) => RUSH_VEHICLE.test(l) && v >= 0.25)) {
+    ev.road = true; ev.name = "Road noise (in or near a vehicle)"; setName(ev.el, ev.name);
+  }
+  if (ev && !ev.describe) { ev.describe = "One steady whoosh. It could be road noise, wind, waves or an air vent."; updateCard(ev); }
+}
 const HVAC = /^(mechanical fan|air conditioning|hum|whir|white noise|pink noise|rumble|electric fan|fan|air)$/i;
 const STEADY_KEY = "Heating, AC or fan";
 const steadyHist = []; let steadyEv = null, steadyCheckT = 0;
 function steadyTrack(vec, now) {
   let sc = 0; for (const [k, v] of Object.entries(vec)) if (HVAC.test(k)) sc = Math.max(sc, v);
+  // A road or wind whoosh isn't a heater, unless a fan or AC is the stronger match.
+  const top = re => Math.max(0, ...Object.entries(vec).filter(([k]) => re.test(k)).map(([, v]) => v));
+  const rush = top(RUSH_CORE);
+  if (rush >= 0.2 && top(/^(mechanical fan|air conditioning)$/i) < rush) sc = 0;
   steadyHist.push({ t: now, sc });
   while (steadyHist.length && now - steadyHist[0].t > 10000) steadyHist.shift();
   const recent = ms => steadyHist.filter(h => now - h.t <= ms);
@@ -1130,6 +1161,7 @@ function classify(win, now, forced = false) {
   // and while they play the bar for other sounds is lowered, since they drown them out.
   let mask = 0;
   for (const [k, g] of [...groups]) if ([...g.raw.keys()].every(l => HVAC.test(l)) && !carMode) { groups.delete(k); pend.delete(k); }
+  if (!carMode) foldRush(groups, now);
   // While the TV is on, its speech, music and faint effects go under the TV card.
   if (tvOn) {
     let changed = false;
@@ -1422,6 +1454,9 @@ function setSens(dir) {   // dir +1 = less sensitive, -1 = more
 }
 // Knowledge base: [keywords, answer, actions]
 const HELP = [
+  [/audio.*(save|store|kept|keep)|(save|store|keep|record).*(audio|voice)|privacy/, "No audio is ever saved. Sounds are identified on your phone. Only speech clips for captions, signing you record, and replies you choose to say out loud are sent to Sign-Speak. Summary keeps sound names, times and captions for 48 hours on your phone, and Clear saved sounds removes them.", [], 2],
+  [/beep.*(code|count|mean|how many|error|pattern)|(code|count|error|how many).*beep|beep counter/, "Open More, then Beep counter. Tap Start counting while the machine beeps. It shows the count and pattern, like 2, pause, 3, and can search the code online.", [], 2],
+  [/road|driving|in (a|the|my) car|ocean|wind\b|whoosh|rushing/, "A steady whoosh, like road noise, wind, waves or an air vent, gets one Rushing noise card. If the app also hears a vehicle, the card says Road noise. To check a car for problems, open More, then Car check.", []],
   [/how.*(use|work|start)|get(ting)? started|begin|first time|new|help me/, "Tap the big Start listening button at the top and allow the microphone. Each sound in the room then shows up as its own card, newest on top. The tabs at the bottom are Sounds, Summary, Teach and More. Keep the app open and the screen on while you want it listening.", ["start"]],
   [/microphone|mic|permission|could not start|won.?t start|not listening/, "The app needs microphone permission. In Chrome: ⋮ → Settings → Site settings → Microphone, and allow marissameowknits.github.io. Then close and reopen EverySound and tap Start listening.", ["start"]],
   [/what is sign.?speak|who.*sign.?speak|about sign.?speak|powered/, "Sign-Speak makes the AI behind EverySound's captions, sign reading (IRIS 5) and ASL avatar videos. Sound detection itself runs on your phone.", ["ssSite", "ssKey"]],
@@ -1448,7 +1483,7 @@ const HELP = [
   [/smoke|fire|alarm|emergency|danger|safe(ty)?/, "EverySound can alert you to alarms, but it's not a replacement for a certified smoke alarm with a strobe light or bed shaker. It stops when the phone locks, sleeps or the battery dies.", []],
   [/avatar|signer|asl video/, "Pick your ASL signer in More, then Settings, and tap Preview to see each one. The ASL button on any card plays that sound or caption as a signing avatar.", ["settings"]],
   [/sensitiv|slider/, "In Settings, slide right for more sensitive (catches faint sounds, more guesses) or left for less sensitive (only clear sounds). Balanced suits most homes.", ["more", "less"]],
-  [/update|version|\bold\b|new version/, "The version is shown at the bottom of More. To update, close EverySound completely and reopen it. GitHub can take up to 10 minutes to show a new version.", []],
+  [/update|version|\bold\b|new version/, "The version is shown at the bottom of More. When a new version is ready, a bar at the bottom says so: tap it to update. You can also close EverySound completely and reopen it.", []],
   [/delete|remove|forget|clear/, "Delete a taught sound in the Teach tab. Undo an ignored sound in More, then Settings, then Advanced. Sound cards clear when you close the app, but Summary keeps the last 48 hours; Clear saved sounds in Summary removes them.", ["teach", "settings"]],
   [/feedback|bug|glitch|report|suggest|idea|broken|crash/, "Open More, then Send feedback, pick a type, and describe what happened. It includes your last 5 cards so we can see the problem.", ["feedback"]],
   [/right|wrong button|rating|rate|accura|how good|score/, "Tap Right or Wrong on each card. EverySound keeps score, and Summary shows how often it's right, overall and for each sound. Wrong also lets you name what it really was, so the app learns.", ["summary"]],
@@ -1460,7 +1495,7 @@ const HELP = [
   [/speak for me|talk for me|say (it|something) out loud|reply|answer the door|hearing person|text to speech/, "Open More, then Speak for me. Sign or type your reply, or tap a quick phrase like \"I'm Deaf. Please give me a moment.\", and the phone says it out loud with Sign-Speak's voice. Show big puts your reply on the whole screen.", ["speak"]],
   [/heater|heating|furnace|\bac\b|air condition|\bfan\b|hum|turn(ed)? (on|off)/, "Steady machines like a heater, AC or fan get one card: \"turned on\" when they start, then \"ran 14 min\" with the on and off times when they stop. Teach your heater in the Teach tab (record about 5 seconds while it runs) and the card uses its name, like \"Heater turned on\".", ["teach"]],
   [/easy mode|low vision|elder|older|senior|grand(ma|pa|parent)|hard to (see|read)|can.?t (see|read)|big(ger)? buttons|simpl(e|er)|too small/, "Easy mode switches to a simpler screen: one big card for the latest sound, with big Show in ASL, Start listening, Earlier and Menu buttons. Alerts turn the card red. It also uses bold easy-to-read letters, stronger contrast and slower, stronger flashes. Turn it on with the red Easy mode button under Start listening. To go back, tap Leave Easy mode at the bottom of the Easy screen. The phone's own screen reader (TalkBack) also reads each new sound out.", ["easy", "settings"]],
-  [/text size|font size|too big|too small|bigger text|smaller text|zoom/, "Open Settings. Under Basics, slide Text size left for smaller text or right for bigger text, from 70% to 150%. It changes as you slide, and Save keeps it.", ["settings"]],
+  [/text size|font size|(text|font|letters|words).*(big|small|large)|too big|too small|bigger text|smaller text|zoom/, "Open Settings. Under Basics, slide Text size left for smaller text or right for bigger text, from 70% to 150%. It changes as you slide, and Save keeps it.", ["settings"]],
   [/font|typeface|bold|letter spacing|spacing/, "Open Settings. Under Basics, slide Font to try different fonts, Boldness to make text lighter or bolder, and Letter spacing to spread letters out. The preview line changes as you slide. Save keeps it.", ["settings"]],
   [/color|colour|accent|background color|customi[sz]e.*(look|color)/, "Open Settings, then under Basics pick an Accent color and a Background color. Text and cards adjust so they stay readable, and you'll get a warning if a color is hard to see. Reset goes back to your theme's colors.", ["settings"]],
   [/beep|chirp|error code|how many beeps|troubleshoot/, "Open More, then Beep counter. Hold the phone near the device and tap Start counting. It shows how many beeps, and the pattern, like 2, pause, 3 or short, short, long. Type the device name and tap Search online to look up what it means. It also points out smoke alarm, carbon monoxide and low-battery chirp patterns.", []],
@@ -1470,7 +1505,7 @@ const TOPIC_CHIPS = ["How do I start?", "Get a Sign-Speak key", "Too many cards"
 function guideAnswer(q) {
   const t = (q || "").toLowerCase();
   let best = null, bestN = 0;
-  for (const h of HELP) { const m = t.match(new RegExp(h[0].source, "g")); const n = m ? m.length : 0; if (n > bestN) { bestN = n; best = h; } }
+  for (const h of HELP) { const m = t.match(new RegExp(h[0].source, "g")); const n = m ? m.length + (h[3] || 0) : 0; if (n > bestN) { bestN = n; best = h; } }
   return best ? { text: best[1], acts: best[2] } : { text: "I'm not sure about that one yet. Try one of the topics below, or send it as feedback so we can add it.", acts: ["feedback"] };
 }
 function guideSay(who, text, acts = []) {
@@ -1950,6 +1985,11 @@ function checkVoice(ev) {
   if (!ev.speech) return;
   const v = voicedFraction(sliceHist(ev.startSample, Math.min(totalSamples, ev.startSample + SR * 6)));
   if (v >= 0.2) return;
+  const rushEv = active.get(RUSH_KEY);
+  if (rushEv) {   // road noise drowns out voice pitch, so the pitch check can't be trusted here
+    if (ev.peak >= 0.45) { ev.check = "Sounds like speech, but the road or wind noise makes it hard to confirm."; return; }
+    ev.absorbed = true; ev.notSpeech = true; ev.speech = false; ev.el.remove(); return;   // a weak guess: just the noise
+  }
   ev.notSpeech = true; ev.speech = false;
   const named = specificName(ev);
   ev.name = named.name; ev.icon = named.icon;
@@ -2416,7 +2456,7 @@ const SPECIFIC = {
 };
 const KEEP_GROUP = /^(Something dropped or fell|Someone coughed|Speech)$/;
 function specificTitle(ev) {
-  if (ev.tvCard || ev.steady || ev.patternAlarm || ev.unsure || ev.taught || ev.relabeledFrom || ev.car || ev.notSpeech || KEEP_GROUP.test(ev.groupKey || "")) return;
+  if (ev.tvCard || ev.steady || ev.road || ev.patternAlarm || ev.unsure || ev.taught || ev.relabeledFrom || ev.car || ev.notSpeech || KEEP_GROUP.test(ev.groupKey || "")) return;
   let best = null, bs = 0;
   for (const [l, v] of ev.heard) { const n = SPECIFIC[l.toLowerCase()]; if (n && v > bs) { bs = v; best = n; } }
   if (best && ev.name !== best) { ev.name = best; setName(ev.el, best); }   // tracking stays under the group name
@@ -2857,6 +2897,8 @@ function setEasy(on) {
 }
 function easyLabels() { $("easyState").textContent = cfg.easy ? "Easy mode: On" : "Easy mode: Off"; $("easyHint").textContent = cfg.easy ? "Tap to go back to the regular screen" : "One big card and a few big buttons"; }
 $("easyBtn").onclick = () => setEasy(true);
+// Car check needs the regular screen, so opening it leaves Easy mode.
+$("carBtn").addEventListener("click", () => setTimeout(() => { if (cfg.easy && !$("carPanel").hidden) setEasy(false); }, 0));
 $("ezExit").onclick = () => setEasy(false);
 $("easySwitch").onclick = () => setEasy(!cfg.easy);
 $("tabMore").addEventListener("click", easyLabels);
