@@ -8,7 +8,7 @@ EverySound is a phone app for Deaf and hard-of-hearing people that names **each 
 
 **Sounds, one card each**
 - Every separate sound gets a card with its specific name, time, how long it lasted, and how loud it was compared with the room ("loud, close by," "faint, far away").
-- Sounds happening at the same time (eating while the TV is on) get separate cards. Labels the model gives to one sound at the same instant (a snap also scoring "Hands" and "Speech") are merged into one card.
+- Sounds happening at the same time (eating while the TV is on) get separate cards. Labels the model gives to one sound at the same instant (a snap also scoring "Hands" and "Speech") are merged into one card. One meow, one phone ring or one siren stays on one card, even when the model gives it five names. If it can't tell a cat from a dog, the card says "Animal sound."
 - Weak guesses are shown as guesses: "Unclear sound, maybe: …"
 - **TV detection:** when speech, music and effects mix for about 15 seconds, one "TV or video playing" card stands for the TV. Speech and faint effects from the show go under it instead of making their own cards, while knocks, doorbells, alarms and drops still get their own. Speech much louder than the TV gets its own card too, since it's probably someone in the room. **Caption the TV** sends the last 8 seconds to Sign-Speak every 8 seconds while people talk.
 - **Smoke and carbon monoxide alarm patterns:** while listening, the app watches for the standard 3-beep smoke alarm pattern and the 4-beep carbon monoxide pattern. Two matching sets in a row raise a red alert with what to do, even if the sound model didn't name the alarm. A microwave's three beeps don't trigger it.

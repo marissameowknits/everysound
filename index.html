@@ -315,7 +315,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-29 14:40</p>
+    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-29 14:55</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -1230,7 +1230,9 @@ function classify(win, now, forced = false) {
   let mask = 0;
   for (const [k, g] of [...groups]) if ([...g.raw.keys()].every(l => HVAC.test(l)) && !carMode) { groups.delete(k); pend.delete(k); }
   const hush = !carMode && quietHiss() && groups.get(RUSH_KEY);
-  if (hush && !active.has(RUSH_KEY)) { groups.delete(RUSH_KEY); pend.delete(RUSH_KEY); }
+  if (hush && !active.has(RUSH_KEY)) for (const [k, g] of [...groups]) {   // and the hiss, hum or faint "thunder" it hears in that same hush
+    if (k === RUSH_KEY || (!g.info.alert && g.score < 0.5 && every(g, RUSH_ALSO))) { groups.delete(k); pend.delete(k); }
+  }
   if (!carMode) foldRush(groups, now);
   // While the TV is on, its speech, music and faint effects go under the TV card.
   if (tvOn) {
