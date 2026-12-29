@@ -315,7 +315,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-29 15:20</p>
+    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-29 16:00</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -961,8 +961,9 @@ const KIN = [
     re: /^(alarm|buzzer|siren|civil defense siren|police car \(siren\)|ambulance \(siren\)|fire engine, fire truck \(siren\)|emergency vehicle|car alarm|telephone|telephone bell ringing|ringtone|telephone dialing, dtmf|dial tone|busy signal)$/i,
     kinds: [["Phone ringing", /^(telephone|telephone bell ringing|ringtone|telephone dialing, dtmf|dial tone|busy signal)$/i], ["Siren or car alarm", /^(siren|civil defense siren|police car \(siren\)|ambulance \(siren\)|fire engine, fire truck \(siren\)|emergency vehicle|car alarm)$/i]] },
 ];
-const CO_KEY = "Carbon monoxide alarm", CO_ALSO = /alarm|buzzer|siren|beep|bleep|ringtone|telephone|dial tone|busy signal|chime|ding|sine wave|tone|bird|chirp|tweet|animal|fowl/i;
-const SMOKE_KEY = "Smoke or fire alarm", SMOKE_ALSO = /^(alarm|buzzer|siren|civil defense siren|beep, bleep|fire engine, fire truck \(siren\)|emergency vehicle|reversing beeps)$/i;
+const CO_KEY = "Carbon monoxide alarm", CO_ALSO = /alarm|buzzer|siren|beep|bleep|ringtone|telephone|dial tone|busy signal|chime|ding|sine wave|tone|bird|chirp|tweet|squawk|pigeon|coo|crow|caw|owl|hoot|cricket|insect|animal|fowl/i;
+const SMOKE_KEY = "Smoke or fire alarm", SMOKE_BIRD = /^(alarm|buzzer|siren|civil defense siren|beep, bleep|reversing beeps|fire engine, fire truck \(siren\)|emergency vehicle|bird|bird vocalization, bird call, bird song|chirp, tweet|squawk|animal|wild animals|cricket|insect)$/i,
+  SMOKE_ALSO = /^(alarm|buzzer|siren|civil defense siren|beep, bleep|fire engine, fire truck \(siren\)|emergency vehicle|reversing beeps)$/i;
 const every = (g, re) => [...g.raw.keys()].every(l => re.test(l));
 function foldInto(ev, g, now) { ev.lastSeen = now; for (const [l, v] of g.raw) ev.heard.set(l, Math.max(ev.heard.get(l) || 0, v)); }
 function foldKin(groups, now) {
@@ -971,7 +972,7 @@ function foldKin(groups, now) {
   const coEv = active.get(CO_KEY);
   if (coEv) for (const [k, g] of [...groups]) if (k !== CO_KEY && every(g, CO_ALSO)) { groups.delete(k); pend.delete(k); foldInto(coEv, g, now); }
   const smokeEv = active.get(SMOKE_KEY), smokeG = groups.get(SMOKE_KEY);
-  if (smokeEv || (smokeG && smokeG.score >= 0.15)) for (const [k, g] of [...groups]) if (k !== SMOKE_KEY && every(g, smokeEv && smokeEv.patternAlarm ? CO_ALSO : SMOKE_ALSO)) {
+  if (smokeEv || (smokeG && smokeG.score >= 0.15)) for (const [k, g] of [...groups]) if (k !== SMOKE_KEY && every(g, !smokeEv ? SMOKE_ALSO : smokeEv.patternAlarm ? CO_ALSO : SMOKE_BIRD)) {
     groups.delete(k); pend.delete(k);
     if (smokeEv) foldInto(smokeEv, g, now); else { smokeG.score = Math.max(smokeG.score, g.score); for (const [l, v] of g.raw) smokeG.raw.set(l, v); }
   }
@@ -1284,7 +1285,7 @@ function classify(win, now, forced = false) {
   if (tvEv) { tvEv.lastSeen = now; updateCard(tvEv); }   // the TV card stays open until the TV goes quiet for 20 s
   for (const ev of [...active.values()]) {
     if (ev.tvCard || ev.steady) continue;
-    if (now - ev.lastSeen > (ev.patternAlarm ? 9000 : ev.groupKey === SMOKE_KEY ? 5000 : STEADY_SOUND.test(ev.groupKey || "") ? 2500 : END_AFTER_MS)) closeEvent(ev);
+    if (now - ev.lastSeen > (ev.patternAlarm ? 9000 : /^(Smoke or fire alarm|Phone ringing)$/.test(ev.groupKey || "") ? 5000 : STEADY_SOUND.test(ev.groupKey || "") ? 2500 : END_AFTER_MS)) closeEvent(ev);
     else if (ev.speech && now - ev.startMs > MAX_SPEECH_MS) {
       closeEvent(ev);
       openEvent({ score: ev.peak, raw: new Map(ev.heard), info: { key: ev.name, icon: ev.icon, alert: ev.alert } }, now, new Map());
