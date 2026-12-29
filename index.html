@@ -315,7 +315,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-29 14:55</p>
+    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-29 15:20</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -672,6 +672,10 @@ const FRIENDLY = [
   [/^(burping, eructation|hiccup)$/i, "Burp or hiccup", "", false],
   [/^(gasp|sigh|groan|grunt)$/i, "Gasp, sigh or groan", "", false],
   [/^snoring$/i, "Someone snoring", "", false],
+  [/^(crow|caw)$/i, "Crow cawing", "", false],
+  [/^(owl|hoot)$/i, "Owl hooting", "", false],
+  [/^(bird|bird vocalization, bird call, bird song|chirp, tweet|squawk|bird flight, flapping wings|pigeon, dove|coo)$/i, "Bird", "", false],
+  [/^(rail transport|train|railroad car, train wagon|train wheels squealing|clickety-clack|train whistle|train horn|subway, metro, underground)$/i, "Train", "", false],
   [/^(laughter|giggle|chuckle, chortle|belly laugh|baby laughter)$/i, "Someone laughing", "", false],
   [/^(crying, sobbing|whimper)$/i, "Someone crying", "", false],
   [/^(baby cry, infant cry)$/i, "Baby crying", "", true],
@@ -945,6 +949,11 @@ const quietHiss = () => recentRms(1500) < 0.01;
 // The model calls one meow Animal, Cat, Dog, Growling and Roar in the same second, and one siren Alarm,
 // Siren, Police car and Emergency vehicle. These families keep one card, named after the kind heard most.
 const KIN = [
+  { id: "bird", alert: false, plain: "Bird", also: /^(animal|domestic animals, pets|livestock, farm animals, working animals|wild animals|fowl)$/i,
+    re: /^(bird|bird vocalization, bird call, bird song|chirp, tweet|squawk|bird flight, flapping wings|pigeon, dove|coo|crow|caw|owl|hoot)$/i,
+    kinds: [["Crow cawing", /^(crow|caw)$/i], ["Owl hooting", /^(owl|hoot)$/i], ["Bird", /^(bird|bird vocalization, bird call, bird song|chirp, tweet|squawk|bird flight, flapping wings|pigeon, dove|coo)$/i]] },
+  { id: "breath", alert: false, plain: "Breathing", re: /^(snoring|breathing|snort|gasp|pant|wheeze)$/i,
+    kinds: [["Someone snoring", /^snoring$/i], ["Breathing", /^(breathing|snort|gasp|pant|wheeze)$/i]] },
   { id: "pet", alert: false, plain: "Animal sound",
     re: /^(animal|domestic animals, pets|livestock, farm animals, working animals|wild animals|roaring cats \(lions, tigers\)|roar|cat|purr|meow|hiss|caterwaul|dog|bark|yip|howl|bow-wow|growling|whimper \(dog\)|canidae, dogs, wolves)$/i,
     kinds: [["Cat sound", /^(cat|purr|meow|hiss|caterwaul|roaring cats \(lions, tigers\))$/i], ["Dog barking", /^(dog|bark|yip|howl|bow-wow|growling|whimper \(dog\)|canidae, dogs, wolves)$/i]] },
@@ -972,7 +981,10 @@ function foldKin(groups, now) {
     groups.delete("Water running"); pend.delete("Water running"); if (flushEv) foldInto(flushEv, waterG, now);
   }
   for (const kin of KIN) {
-    const mine = [...groups].filter(([, g]) => every(g, kin.re)); if (!mine.length) continue;
+    const mine = [...groups].filter(([, g]) => every(g, kin.re));
+    if (kin.also && (mine.length || [...active.values()].some(e => e.kin === kin)))   // a crow also scores as Animal
+      for (const [k, g] of [...groups]) if (every(g, kin.also)) { groups.delete(k); pend.delete(k); const e = [...active.values()].find(x => x.kin === kin); if (e) e.lastSeen = now; }
+    if (!mine.length) continue;
     const raw = new Map(); for (const [, g] of mine) for (const [l, v] of g.raw) raw.set(l, Math.max(raw.get(l) || 0, v));
     const now_ = kin.kinds.map(([key, re]) => [key, Math.max(0, ...[...raw].filter(([l]) => re.test(l)).map(([, v]) => v))]).sort((a, b) => b[1] - a[1]);
     let ev = [...active.values()].find(e => e.kin === kin);
