@@ -315,7 +315,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-29 17:10</p>
+    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-29 18:00</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -3035,7 +3035,7 @@ $("ezASL").onclick = async () => {
   if (needKey("ASL videos are made by Sign-Speak's signing avatars.")) return;
   btn.disabled = true;
   try {
-    const url = await makeASL(ev.transcript || ev.name, progressText(btn, "Making ASL"));
+    const url = await makeASL(ev.transcript || (ev.taught ? ev.name : aslLine(ev.name)), progressText(btn, "Making ASL"));
     if (ev !== ezEv) return;
     const v = document.createElement("video"); v.src = url; v.controls = true; v.autoplay = true; v.muted = true; v.playsInline = true; v.loop = true;
     $("ezVideo").innerHTML = ""; $("ezVideo").append(v);
@@ -3043,11 +3043,47 @@ $("ezASL").onclick = async () => {
   finally { btn.disabled = !ezEv; btn.textContent = "Show in ASL"; }
 };
 
+// The avatar signs better from a short, whole sentence than from a card title like
+// "Something dropped or fell" or "Road noise (in or near a vehicle)".
+const ASL_LINES = [
+  [/^smoke or carbon monoxide alarm/i, "The smoke alarm or carbon monoxide alarm is on."],
+  [/^carbon monoxide alarm/i, "The carbon monoxide alarm is on. Go outside now."],
+  [/^(smoke|fire) alarm|^smoke or fire alarm/i, "The smoke alarm is on."],
+  [/^something dropped/i, "Something fell."], [/^coins dropping/i, "Coins fell."],
+  [/^something (broke|breaking)/i, "Something broke."], [/^glass breaking/i, "Glass broke."], [/^crash/i, "There was a crash."],
+  [/^loud bang/i, "There was a loud bang."], [/^knock on a door/i, "Someone is knocking on the door."], [/^doorbell/i, "The doorbell is ringing."],
+  [/^door slammed/i, "A door slammed."], [/^door opened/i, "Someone opened or closed a door."],
+  [/^cabinet|^cupboard/i, "Someone opened or closed a cabinet."], [/^drawer/i, "Someone opened or closed a drawer."],
+  [/^phone ring/i, "The phone is ringing."], [/^alarm clock/i, "The alarm clock is ringing."], [/^alarm$/i, "An alarm is on."],
+  [/^police siren/i, "I hear a police siren."], [/^ambulance/i, "I hear an ambulance."], [/^fire truck/i, "I hear a fire truck."], [/^car alarm/i, "A car alarm is on."], [/^siren/i, "I hear a siren."],
+  [/^car horn/i, "A car is honking."], [/^truck horn/i, "A truck is honking."], [/^vehicle nearby/i, "A car is nearby."], [/^road noise/i, "I hear road noise."], [/^train/i, "A train is passing."],
+  [/^dog barking/i, "The dog is barking."], [/^dog growling/i, "The dog is growling."], [/^dog (whin|howl|whimper)/i, "The dog is crying."],
+  [/^cat purring/i, "The cat is purring."], [/^cat meowing|^cat sound/i, "The cat is meowing."], [/^cat hissing/i, "The cat is hissing."], [/^animal sound/i, "I hear an animal."],
+  [/^crow/i, "I hear a crow."], [/^owl/i, "I hear an owl."], [/^bird/i, "I hear a bird."],
+  [/^baby crying/i, "The baby is crying."], [/^baby laugh/i, "The baby is laughing."], [/^someone cleared/i, "Someone cleared their throat."],
+  [/^(faucet|sink|water) running/i, "The water is running."], [/^bathtub/i, "The bathtub is filling with water."], [/^toilet flushed/i, "Someone flushed the toilet."], [/^dripping/i, "Water is dripping."],
+  [/^dishes/i, "Someone is moving dishes."], [/^food frying|^sizzling/i, "Food is frying."], [/^chopping/i, "Someone is chopping food."],
+  [/^microwave/i, "The microwave is on."], [/^vacuum/i, "The vacuum is on."], [/^hair dryer/i, "The hair dryer is on."], [/^blender/i, "The blender is on."], [/^kettle/i, "The water is boiling."],
+  [/^(tv|television)/i, "The TV is on."], [/^radio/i, "The radio is on."], [/^music/i, "Music is playing."],
+  [/^heating, ac or fan turned on/i, "The heater or fan turned on."], [/^heating, ac or fan ran/i, "The heater or fan turned off."],
+  [/^footsteps/i, "Someone is walking."], [/^someone (coughed|sneezed|burped|hiccuped|sighed|gasped|sniffed)/i, m => m + "."],
+  [/^someone (\w+ing)/i, (m, v) => "Someone is " + v + "."], [/^(keyboard )?typing|^keyboard/i, "Someone is typing."], [/^thunder/i, "I hear thunder."], [/^beep|^beeping/i, "Something is beeping."],
+];
+function aslLine(name) {
+  let n = String(name || "").trim(); const maybe = /^maybe: /i.test(n); n = n.replace(/^maybe: /i, "");
+  let line = null;
+  for (const [re, t] of ASL_LINES) { const m = n.match(re); if (m) { line = typeof t === "function" ? t(...m) : t; break; } }
+  if (!line) {
+    const w = n.replace(/\s*\(.*?\)/g, "").trim(), low = w.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
+    line = /^\w+ing\b/i.test(w) ? "I hear " + low + "." : /^[a-z]+[^s]$/i.test(w) ? `I hear a${/^[aeiou]/i.test(w) ? "n" : ""} ${low}.` : w + ".";
+  }
+  return maybe ? "Maybe " + line.replace(/^(?!I )[A-Z]/, c => c.toLowerCase()) : line;
+}
 async function showASL(ev) {
   if (needKey("ASL videos are made by Sign-Speak's signing avatars.")) return;
   const btn = ev.el.querySelector('[data-a="asl"]');
   const old = ev.el.querySelector("video"); if (old) { old.scrollIntoView({ block: "nearest" }); return; }
-  const text = ev.transcript ? ev.transcript : ev.name;
+  const text = ev.transcript || (ev.taught ? ev.name : aslLine(ev.name));
   btn.disabled = true; btn.textContent = "Making ASL video…";
   try {
     const done = { output: { url: await makeASL(text, progressText(btn, "Making ASL")) } };
