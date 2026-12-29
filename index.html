@@ -315,7 +315,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-29 16:00</p>
+    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-29 17:10</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -981,6 +981,9 @@ function foldKin(groups, now) {
   if (waterG && !active.has("Water running") && (flushEv || (flushG && flushG.score >= 0.2))) {
     groups.delete("Water running"); pend.delete("Water running"); if (flushEv) foldInto(flushEv, waterG, now);
   }
+  // The rush of a flush also scores as a roar.
+  if (flushEv || (flushG && flushG.score >= 0.2)) for (const [k, g] of [...groups])
+    if (g.score < 0.6 && every(g, /^(roaring cats \(lions, tigers\)|roar|hiss|animal|wild animals|domestic animals, pets|cat|dog|growling)$/i)) { groups.delete(k); pend.delete(k); }
   for (const kin of KIN) {
     const mine = [...groups].filter(([, g]) => every(g, kin.re));
     if (kin.also && (mine.length || [...active.values()].some(e => e.kin === kin)))   // a crow also scores as Animal
@@ -989,6 +992,14 @@ function foldKin(groups, now) {
     const raw = new Map(); for (const [, g] of mine) for (const [l, v] of g.raw) raw.set(l, Math.max(raw.get(l) || 0, v));
     const now_ = kin.kinds.map(([key, re]) => [key, Math.max(0, ...[...raw].filter(([l]) => re.test(l)).map(([, v]) => v))]).sort((a, b) => b[1] - a[1]);
     let ev = [...active.values()].find(e => e.kin === kin);
+    // "Roar" with no cat or dog in it is usually a rush of air or water, not an animal in the house.
+    if (kin.id === "pet" && !ev && Math.max(...raw.values()) < 0.6 && ![...raw].some(([l, v]) => v >= 0.12 && /^(cat|purr|meow|caterwaul|dog|bark|yip|howl|bow-wow|growling|whimper \(dog\))$/i.test(l))) {
+      for (const [k] of mine) { groups.delete(k); pend.delete(k); } continue;
+    }
+    // A faint "telephone" guess is often the ring left in the room by a bark or a clank. A real ring scores much higher.
+    if (kin.id === "ring" && !ev && Math.max(...raw.values()) < 0.35 && [...raw.keys()].every(l => kin.kinds[0][1].test(l))) {
+      for (const [k] of mine) { groups.delete(k); pend.delete(k); } continue;
+    }
     // A different animal joining in (a dog barks at the cat) gets its own card.
     if (ev && now - ev.startMs > 1500 && now_[0][1] >= 0.5 && now_[0][0] !== ev.groupKey && (now_.find(([k]) => k === ev.groupKey) || [0, 0])[1] < 0.15) ev = null;
     const count = Math.max(0, ...mine.map(([k]) => pend.get(k) || 0));
@@ -2554,10 +2565,11 @@ const SPECIFIC = {
 const KEEP_GROUP = /^(Something dropped or fell|Someone coughed|Speech)$/;
 function specificTitle(ev) {
   if (ev.tvCard || ev.steady || ev.road || ev.patternAlarm || ev.unsure || ev.taught || ev.relabeledFrom || ev.car || ev.notSpeech || KEEP_GROUP.test(ev.groupKey || "")) return;
-  let best = null, bs = 0;
+  let best = null, bs = 0, cur = 0;
   // Name it only from its own kind of sound: a toilet card never says Bathtub, a cat card never says Dog growling.
-  for (const [l, v] of ev.heard) { if (friendlyFor(l).key !== (ev.groupKey || ev.name)) continue; const n = SPECIFIC[l.toLowerCase()]; if (n && v > bs) { bs = v; best = n; } }
-  if (best && ev.name !== best) { ev.name = best; setName(ev.el, best); }   // tracking stays under the group name
+  for (const [l, v] of ev.heard) { if (friendlyFor(l).key !== (ev.groupKey || ev.name)) continue; const n = SPECIFIC[l.toLowerCase()]; if (n && v > bs) { bs = v; best = n; } if (n === ev.name && v > cur) cur = v; }
+  if (best && ev.name !== best && bs > cur + 0.1) {   // clearly better, so the name doesn't flip back and forth
+    ev.name = best; setName(ev.el, best); }   // tracking stays under the group name
 }
 function updateCard(ev) {
   if (ev === ezEv) setTimeout(ezRender, 0);
