@@ -315,7 +315,7 @@
     <button type="button" class="moreItem" data-go="settingsBtn"><strong>Settings</strong><span>Key, look, alerts, listening</span></button>
     <button type="button" class="moreItem" data-go="feedbackBtn"><strong>Send feedback</strong><span>Report a wrong sound or a glitch</span></button>
     <p class="hint" style="font-size:13px;margin:10px 4px 0">Captions, sign reading and ASL videos powered by <a href="https://www.sign-speak.com" target="_blank" rel="noopener" style="color:var(--accentText, var(--accent))">Sign-Speak</a></p>
-    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-25 23:30</p>
+    <p id="versionLabel" class="hint" style="font-size:12px;margin:4px">Version 2026-12-29 14:40</p>
     <div class="row"><button value="cancel">Close</button></div>
   </form>
 </dialog>
@@ -656,10 +656,11 @@ const FRIENDLY = [
   [/^(vehicle|car|car passing by|motor vehicle \(road\)|truck|bus)$/i, "Vehicle nearby", "", false],
   [/^(ocean|waves, surf|wind|wind noise \(microphone\)|rustling leaves|noise|environmental noise|static|traffic noise, roadway noise)$/i, "Rushing noise", "", false],
   [/^(thump, thud|thunk|clunk|bang|clatter|plop|bouncing|whack, thwack)$/i, "Something dropped or fell", "", false],
+  [/^(explosion|gunshot, gunfire|cap gun|fireworks|firecracker|burst, pop|boom|artillery fire|machine gun|fusillade|eruption)$/i, "Loud bang", "", false],
   [/^(smash, crash|breaking|shatter|glass|crack)$/i, "Something broke", "", true],
   [/^(chink, clink|clang|coin \(dropping\))$/i, "Metal or glass clink (keys, coins, utensil)", "", false],
   [/^keys jangling$/i, "Keys jangling", "", false],
-  [/^(throbbing|heart sounds, heartbeat|heart murmur|thump|bass drum|boom)$/i, "Thumping or low pulsing (footsteps, bumping or bass)", "", false],
+  [/^(throbbing|heart sounds, heartbeat|heart murmur|thump|bass drum)$/i, "Thumping or low pulsing (footsteps, bumping or bass)", "", false],
   [/^(scratch|scratching \(performance technique\)|scrape|rub|squish|sanding|filing \(rasp\))$/i, "Scratching or rubbing", "", false],
   [/^(dishes, pots, and pans|cutlery, silverware)$/i, "Dishes or utensils", "", false],
   [/^(chewing, mastication|biting|crunch|gulp|slurp|gargling)$/i, "Someone eating or chewing", "", false],
@@ -937,6 +938,64 @@ function downsample(buf, from, to) {
 const RUSH_CORE = /^(ocean|waves, surf|wind|wind noise \(microphone\)|rustling leaves|traffic noise, roadway noise)$/i;
 const RUSH_VEHICLE = /^(vehicle|car|motor vehicle \(road\)|truck|bus|car passing by|traffic noise, roadway noise|engine|idling|light engine \(high frequency\)|medium engine \(mid frequency\)|heavy engine \(low frequency\)|accelerating, revving, vroom)$/i;
 const RUSH_ALSO = /^(thunder|thunderstorm|water|stream|waterfall|steam|hiss|spray|rain|raindrop|rain on surface|white noise|pink noise|rumble|hum|outside, .*|inside, .*)$/i;
+// Very quiet hiss (a silent room, or the microphone's own noise) isn't a sound worth a card.
+const quietHiss = () => recentRms(1500) < 0.01;
+
+// ---------- Same animal, same ringing: one card ----------
+// The model calls one meow Animal, Cat, Dog, Growling and Roar in the same second, and one siren Alarm,
+// Siren, Police car and Emergency vehicle. These families keep one card, named after the kind heard most.
+const KIN = [
+  { id: "pet", alert: false, plain: "Animal sound",
+    re: /^(animal|domestic animals, pets|livestock, farm animals, working animals|wild animals|roaring cats \(lions, tigers\)|roar|cat|purr|meow|hiss|caterwaul|dog|bark|yip|howl|bow-wow|growling|whimper \(dog\)|canidae, dogs, wolves)$/i,
+    kinds: [["Cat sound", /^(cat|purr|meow|hiss|caterwaul|roaring cats \(lions, tigers\))$/i], ["Dog barking", /^(dog|bark|yip|howl|bow-wow|growling|whimper \(dog\)|canidae, dogs, wolves)$/i]] },
+  { id: "ring", alert: true, plain: "Alarm",
+    re: /^(alarm|buzzer|siren|civil defense siren|police car \(siren\)|ambulance \(siren\)|fire engine, fire truck \(siren\)|emergency vehicle|car alarm|telephone|telephone bell ringing|ringtone|telephone dialing, dtmf|dial tone|busy signal)$/i,
+    kinds: [["Phone ringing", /^(telephone|telephone bell ringing|ringtone|telephone dialing, dtmf|dial tone|busy signal)$/i], ["Siren or car alarm", /^(siren|civil defense siren|police car \(siren\)|ambulance \(siren\)|fire engine, fire truck \(siren\)|emergency vehicle|car alarm)$/i]] },
+];
+const CO_KEY = "Carbon monoxide alarm", CO_ALSO = /alarm|buzzer|siren|beep|bleep|ringtone|telephone|dial tone|busy signal|chime|ding|sine wave|tone|bird|chirp|tweet|animal|fowl/i;
+const SMOKE_KEY = "Smoke or fire alarm", SMOKE_ALSO = /^(alarm|buzzer|siren|civil defense siren|beep, bleep|fire engine, fire truck \(siren\)|emergency vehicle|reversing beeps)$/i;
+const every = (g, re) => [...g.raw.keys()].every(l => re.test(l));
+function foldInto(ev, g, now) { ev.lastSeen = now; for (const [l, v] of g.raw) ev.heard.set(l, Math.max(ev.heard.get(l) || 0, v)); }
+function foldKin(groups, now) {
+  // A smoke alarm also scores as Alarm, Beep and Siren: keep the one that matters.
+  // Once the 4-beep carbon monoxide pattern is confirmed, that card owns every alarm sound until it stops.
+  const coEv = active.get(CO_KEY);
+  if (coEv) for (const [k, g] of [...groups]) if (k !== CO_KEY && every(g, CO_ALSO)) { groups.delete(k); pend.delete(k); foldInto(coEv, g, now); }
+  const smokeEv = active.get(SMOKE_KEY), smokeG = groups.get(SMOKE_KEY);
+  if (smokeEv || (smokeG && smokeG.score >= 0.15)) for (const [k, g] of [...groups]) if (k !== SMOKE_KEY && every(g, smokeEv && smokeEv.patternAlarm ? CO_ALSO : SMOKE_ALSO)) {
+    groups.delete(k); pend.delete(k);
+    if (smokeEv) foldInto(smokeEv, g, now); else { smokeG.score = Math.max(smokeG.score, g.score); for (const [l, v] of g.raw) smokeG.raw.set(l, v); }
+  }
+  // A toilet flush also scores as water and pouring.
+  const flushEv = active.get("Toilet flushed"), flushG = groups.get("Toilet flushed"), waterG = groups.get("Water running");
+  if (waterG && !active.has("Water running") && (flushEv || (flushG && flushG.score >= 0.2))) {
+    groups.delete("Water running"); pend.delete("Water running"); if (flushEv) foldInto(flushEv, waterG, now);
+  }
+  for (const kin of KIN) {
+    const mine = [...groups].filter(([, g]) => every(g, kin.re)); if (!mine.length) continue;
+    const raw = new Map(); for (const [, g] of mine) for (const [l, v] of g.raw) raw.set(l, Math.max(raw.get(l) || 0, v));
+    const now_ = kin.kinds.map(([key, re]) => [key, Math.max(0, ...[...raw].filter(([l]) => re.test(l)).map(([, v]) => v))]).sort((a, b) => b[1] - a[1]);
+    let ev = [...active.values()].find(e => e.kin === kin);
+    // A different animal joining in (a dog barks at the cat) gets its own card.
+    if (ev && now - ev.startMs > 1500 && now_[0][1] >= 0.5 && now_[0][0] !== ev.groupKey && (now_.find(([k]) => k === ev.groupKey) || [0, 0])[1] < 0.15) ev = null;
+    const count = Math.max(0, ...mine.map(([k]) => pend.get(k) || 0));
+    for (const [k] of mine) { groups.delete(k); pend.delete(k); }
+    const tally = ev ? ev.tally : (kinTally.get(kin) && now - kinTally.get(kin).t < 1200 ? kinTally.get(kin).tally : {});
+    for (const [key, v] of now_) tally[key] = (tally[key] || 0) + v;
+    if (!ev) kinTally.set(kin, { t: now, tally });
+    const top = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
+    let key = top && top[1] >= 0.12 ? top[0] : kin.plain;
+    // "Dog" alone is a weak guess (a loud meow gets it too). Say Dog barking only after a real bark, howl or growl.
+    const sure = l => Math.max(raw.get(l) || 0, (ev && ev.heard.get(l)) || 0) >= 0.2;
+    if (key === "Dog barking" && !["Bark", "Yip", "Howl", "Bow-wow", "Growling", "Whimper (dog)"].some(sure)) key = kin.plain;
+    if (kin.id === "pet" && Math.min(tally["Cat sound"], tally["Dog barking"]) > 0.6 * Math.max(tally["Cat sound"], tally["Dog barking"])) key = kin.plain;   // too close to call
+    if (ev && ev.groupKey !== key && !active.has(key) && !ev.taught) { active.delete(ev.groupKey); ev.groupKey = key; ev.name = key; active.set(key, ev); setName(ev.el, key); }
+    const k = ev ? ev.groupKey : key;
+    groups.set(k, { score: Math.max(...raw.values()), raw, info: { key: k, icon: "", alert: kin.alert, kin, tally } });
+    if (count) pend.set(k, count);
+  }
+}
+const kinTally = new Map();
 function foldRush(groups, now) {
   let ev = active.get(RUSH_KEY); const g0 = groups.get(RUSH_KEY), veh = active.get("Vehicle nearby");
   if (!ev && g0 && veh) {   // the vehicle card was first: the whoosh is the same drive, so keep one card
@@ -969,6 +1028,7 @@ function steadyTrack(vec, now) {
   const top = re => Math.max(0, ...Object.entries(vec).filter(([k]) => re.test(k)).map(([, v]) => v));
   const rush = top(RUSH_CORE);
   if (rush >= 0.2 && top(/^(mechanical fan|air conditioning)$/i) < rush) sc = 0;
+  if (sc && !steadyEv && quietHiss()) sc = top(/^(mechanical fan|air conditioning)$/i);
   steadyHist.push({ t: now, sc });
   while (steadyHist.length && now - steadyHist[0].t > 10000) steadyHist.shift();
   const recent = ms => steadyHist.filter(h => now - h.t <= ms);
@@ -1145,6 +1205,7 @@ function classify(win, now, forced = false) {
     g.raw.set(raw, Math.max(g.raw.get(raw) || 0, c.score));
     groups.set(info.key, g);
   }
+  if (!carMode) foldKin(groups, now);
   // Short impacts (drops, coughs, knocks) score lower than long sounds,
   // so a detected sudden onset lowers the bar for this one window.
   const thr = forced ? cfg.sens * 0.7 : cfg.sens, keep = cfg.sens * 0.5;
@@ -1168,6 +1229,8 @@ function classify(win, now, forced = false) {
   // and while they play the bar for other sounds is lowered, since they drown them out.
   let mask = 0;
   for (const [k, g] of [...groups]) if ([...g.raw.keys()].every(l => HVAC.test(l)) && !carMode) { groups.delete(k); pend.delete(k); }
+  const hush = !carMode && quietHiss() && groups.get(RUSH_KEY);
+  if (hush && !active.has(RUSH_KEY)) { groups.delete(RUSH_KEY); pend.delete(RUSH_KEY); }
   if (!carMode) foldRush(groups, now);
   // While the TV is on, its speech, music and faint effects go under the TV card.
   if (tvOn) {
@@ -1207,7 +1270,7 @@ function classify(win, now, forced = false) {
   if (tvEv) { tvEv.lastSeen = now; updateCard(tvEv); }   // the TV card stays open until the TV goes quiet for 20 s
   for (const ev of [...active.values()]) {
     if (ev.tvCard || ev.steady) continue;
-    if (now - ev.lastSeen > (STEADY_SOUND.test(ev.groupKey || "") ? 2500 : END_AFTER_MS)) closeEvent(ev);
+    if (now - ev.lastSeen > (ev.patternAlarm ? 9000 : ev.groupKey === SMOKE_KEY ? 5000 : STEADY_SOUND.test(ev.groupKey || "") ? 2500 : END_AFTER_MS)) closeEvent(ev);
     else if (ev.speech && now - ev.startMs > MAX_SPEECH_MS) {
       closeEvent(ev);
       openEvent({ score: ev.peak, raw: new Map(ev.heard), info: { key: ev.name, icon: ev.icon, alert: ev.alert } }, now, new Map());
@@ -1228,7 +1291,7 @@ function openEvent(g, now, groups) {
     id: ++evCounter, name, groupKey: name, icon: g.info.icon, peak: g.score, hits: 1, startMs: now, lastSeen: now,
     wall: new Date(), heard: new Map(g.raw), others, startSample: totalSamples - WINDOW, bgAtStart: bgLevel,
     car: g.info.car || null, step: carMode ? carStep : null,
-    speech: [...g.raw.keys()].some(isSpeech), alert: g.info.alert, el: null,
+    speech: [...g.raw.keys()].some(isSpeech), alert: g.info.alert, el: null, kin: g.info.kin || null, tally: g.info.tally || null,
   };
   if (tvOn && ev.speech && performance.now() < tvLoudUntil) { ev.overTV = true; ev.describe = "Louder than the TV, so probably someone in the room."; }
   active.set(name, ev);
@@ -1268,6 +1331,10 @@ function impactShape(x) {
   return { attackMs, decayMs, bounces };
 }
 function impactOrCough(ev) {
+  if (ev.groupKey === "Loud bang") {   // the model can't tell a heavy drop from a pop or a shot, so say so
+    ev.describe = "One sudden bang. It could be something heavy dropping, a door, a pop, or a firework or shot outside.";
+    return;
+  }
   const names = [ev.name, ...(ev.others || []).map(o => o[0])];
   if (!names.includes(DROP) && !names.includes(COUGH)) return;
   if (lastOnsetSample < ev.startSample - SR || lastOnsetSample > totalSamples) return;
@@ -2202,6 +2269,10 @@ function alarmPattern(kind, now) {
   const text = kind === "co"
     ? "Heard the standard carbon monoxide alarm pattern: 4 quick beeps, pause, repeat. Get to fresh air and call 911."
     : "Heard the standard smoke or fire alarm pattern: 3 beeps, pause, repeat. If it's an alarm, get out and call 911.";
+  if (kind === "co") for (const e of eventLog) {   // the model called these same beeps a smoke alarm: replace those cards
+    if (e.wall < Date.now() - 30000 || e.absorbed || e.restored || !(e.groupKey === SMOKE_KEY || (e.kin && e.kin.id === "ring") || /beep|chime/i.test(e.groupKey || ""))) continue;
+    e.absorbed = true; active.delete(e.groupKey || e.name); e.el && e.el.remove();
+  }
   let ev = active.get(key);
   if (!ev) {
     openEvent({ score: 0.95, raw: new Map([[kind === "co" ? "Carbon monoxide alarm" : "Smoke detector, smoke alarm", 0.95]]), info: { key, icon: "", alert: true } }, performance.now(), new Map());
@@ -2282,6 +2353,10 @@ $("beep").addEventListener("close", () => { bc.on = false; $("bcToggle").textCon
 function beepCountOnCard(ev) {
   if (ev.patternAlarm || ev.taught) return;   // an alarm pattern card keeps its own explanation
   const p = beepProfile(sliceHist(ev.startSample, totalSamples)); if (!p) return;
+  if (ev.groupKey === SMOKE_KEY && p.count === 4) {   // 4 quick beeps is the carbon monoxide pattern; one set isn't proof yet
+    ev.name = "Smoke or carbon monoxide alarm"; ev.patternAlarm = true; setName(ev.el, ev.name);
+    ev.describe = "Heard 4 beeps, which can mean carbon monoxide. Get to fresh air and check the alarm."; return;
+  }
   ev.describe = `${p.count} beep${p.count > 1 ? "s" : ""}, about ${p.hz} Hz. For the exact count and pattern, use More, Beep counter.`;
 }
 
@@ -2465,7 +2540,8 @@ const KEEP_GROUP = /^(Something dropped or fell|Someone coughed|Speech)$/;
 function specificTitle(ev) {
   if (ev.tvCard || ev.steady || ev.road || ev.patternAlarm || ev.unsure || ev.taught || ev.relabeledFrom || ev.car || ev.notSpeech || KEEP_GROUP.test(ev.groupKey || "")) return;
   let best = null, bs = 0;
-  for (const [l, v] of ev.heard) { const n = SPECIFIC[l.toLowerCase()]; if (n && v > bs) { bs = v; best = n; } }
+  // Name it only from its own kind of sound: a toilet card never says Bathtub, a cat card never says Dog growling.
+  for (const [l, v] of ev.heard) { if (friendlyFor(l).key !== (ev.groupKey || ev.name)) continue; const n = SPECIFIC[l.toLowerCase()]; if (n && v > bs) { bs = v; best = n; } }
   if (best && ev.name !== best) { ev.name = best; setName(ev.el, best); }   // tracking stays under the group name
 }
 function updateCard(ev) {
